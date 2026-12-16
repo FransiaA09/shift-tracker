@@ -56,6 +56,16 @@ pub(crate) fn sunday_zero(weekday: Weekday) -> i64 {
     i64::from(weekday.to_sunday_zero_offset())
 }
 
+/// Local minute count of `minute_of_day` on `date` (same scale as
+/// [`local_minute`]).
+pub(crate) fn local_minute_at(date: Date, minute_of_day: i64) -> Result<i64, RulesError> {
+    let days = date
+        .since((jiff::Unit::Day, EPOCH))
+        .map_err(|_| RulesError::OutOfRange)?
+        .get_days();
+    Ok(i64::from(days) * MINUTES_PER_DAY + minute_of_day)
+}
+
 /// `date` plus `days` (negative allowed).
 pub(crate) fn add_days(date: Date, days: i64) -> Result<Date, RulesError> {
     let span = jiff::Span::new()

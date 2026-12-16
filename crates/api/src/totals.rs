@@ -146,6 +146,7 @@ fn period(query: Option<&str>) -> Result<(Option<String>, Date, Date), ApiError>
 }
 
 async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>, ApiError> {
+    let holidays = crate::holidays::rest_blocks();
     let rows = sqlx::query(
         "SELECT id, schedule_type, week_days, daily_standard_minutes, \
          daily_standard_before_rest_minutes, rest_window_start_day, rest_window_start_minute, \
@@ -235,6 +236,7 @@ async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>
                 })
             })
             .collect();
+        wp.holidays.clone_from(&holidays);
         out.push((wp, row.try_get("archived")?));
     }
     Ok(out)

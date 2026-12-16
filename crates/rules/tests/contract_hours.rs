@@ -228,3 +228,58 @@ fn night_overtime_threshold_is_per_workplace() {
     // Contract: 8 h regular before overtime.
     assert_eq!(night(Some(480)), vec![reg(480), ot(12_500, 60)]);
 }
+
+/// Rosh Hashana 2026: Saturday 12 and Sunday 13 September, eve on Friday 11.
+fn with_rosh_hashana() -> WorkplaceRules {
+    let mut w = owner_workplace();
+    w.holidays.push(shift_rules::HolidayBlock {
+        first: date(2026, 9, 12),
+        last: date(2026, 9, 13),
+    });
+    w
+}
+
+fn days_of(w: WorkplaceRules, shifts: &[ShiftInput]) -> Vec<Workday> {
+    compute_workdays(&params_2026().expect("params"), TZ, &[w], shifts)
+        .expect("workdays")
+        .days
+}
+
+#[test]
+fn holiday_on_a_weekend_runs_to_monday_4am() {
+    // Owner: eve on Friday -> 16:00 as usual, ends Monday 04:00.
+    let sunday = days_of(with_rosh_hashana(), &[shift(date(2026, 9, 13), 8, 8)]);
+    assert_eq!(
+        sunday[0].buckets,
+        vec![rest(480)],
+        "Sunday is holiday: 150 %"
+    );
+    let monday = days_of(with_rosh_hashana(), &[shift(date(2026, 9, 14), 2, 4)]);
+    assert_eq!(
+        monday[0].buckets,
+        vec![reg(120), rest(120)],
+        "rest ends 04:00"
+    );
+    // Without the holiday the same Sunday is an ordinary day.
+    let plain = days_of(owner_workplace(), &[shift(date(2026, 9, 13), 8, 8)]);
+    assert_eq!(plain[0].buckets, vec![reg(480)]);
+}
+
+#[test]
+fn holiday_overlapping_shabbat_is_still_150() {
+    // Saturday inside both the weekly rest and Rosh Hashana: no double premium.
+    let sat = days_of(with_rosh_hashana(), &[shift(date(2026, 9, 12), 8, 8)]);
+    assert_eq!(sat[0].buckets, vec![rest(480)]);
+}
+
+#[test]
+fn weekday_holiday_eve_starts_at_16() {
+    // Shavuot 2026 is Friday 22 May; its eve Thursday 21 May from 16:00.
+    let mut w = owner_workplace();
+    w.holidays.push(shift_rules::HolidayBlock {
+        first: date(2026, 5, 22),
+        last: date(2026, 5, 22),
+    });
+    let thu = days_of(w, &[shift(date(2026, 5, 21), 15, 3)]);
+    assert_eq!(thu[0].buckets, vec![reg(60), rest(120)]);
+}

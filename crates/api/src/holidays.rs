@@ -144,6 +144,29 @@ pub fn all() -> Vec<(Date, Holiday)> {
     out
 }
 
+/// Holiday rest blocks for pay (owner, D16): consecutive `rest_day` dates merged
+/// (Rosh Hashana = two days); Pesach's first day also covers the next day, as the
+/// owner's workplace pays Pesach like Rosh Hashana. Eves, chol hamoed and
+/// observances (Chanukah, Purim, ...) are not rest. Yom Kippur is an ordinary holiday.
+#[must_use]
+pub fn rest_blocks() -> Vec<shift_rules::HolidayBlock> {
+    let mut blocks: Vec<shift_rules::HolidayBlock> = Vec::new();
+    for (date, h) in all().into_iter().filter(|(_, h)| h.kind == REST) {
+        let last = if h.key == "pesach" {
+            date.tomorrow().unwrap_or(date)
+        } else {
+            date
+        };
+        match blocks.last_mut() {
+            Some(b) if b.last.tomorrow().is_ok_and(|next| next >= date) => {
+                b.last = b.last.max(last);
+            }
+            _ => blocks.push(shift_rules::HolidayBlock { first: date, last }),
+        }
+    }
+    blocks
+}
+
 /// Holidays from `from` to `to`, inclusive.
 #[must_use]
 pub fn between(from: Date, to: Date) -> Vec<Holiday> {
@@ -207,5 +230,41 @@ mod tests {
                 .count();
             assert_eq!(n, 9, "{year}");
         }
+    }
+}
+
+#[cfg(test)]
+mod rest_block_tests {
+    use super::rest_blocks;
+    use shift_rules::Date;
+
+    fn d(s: &str) -> Date {
+        s.parse().expect("date")
+    }
+
+    #[test]
+    fn blocks_follow_the_owner_rules() {
+        let blocks = rest_blocks();
+        let has = |first: &str, last: &str| {
+            blocks
+                .iter()
+                .any(|b| b.first == d(first) && b.last == d(last))
+        };
+        assert!(has("2026-09-12", "2026-09-13"), "Rosh Hashana: two days");
+        assert!(
+            has("2026-04-02", "2026-04-03"),
+            "Pesach: two days like Rosh Hashana"
+        );
+        assert!(has("2026-05-22", "2026-05-22"), "Shavuot: one day");
+        assert!(
+            has("2026-09-21", "2026-09-21"),
+            "Yom Kippur: an ordinary holiday"
+        );
+        // Chanukah (2026-12-05..12) is never rest.
+        assert!(
+            !blocks
+                .iter()
+                .any(|b| b.first <= d("2026-12-12") && b.last >= d("2026-12-05"))
+        );
     }
 }

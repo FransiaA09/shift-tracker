@@ -47,9 +47,12 @@
 //!    `weekly_counts_all_hours` (every worked minute counts towards the
 //!    weekly standard; past it, every minute is overtime, tiers restarting
 //!    each work day). See `tests/golden/hours/` cases `contract_*`.
+//!    **Holidays** (owner, D16): each holiday block is rest like the weekly
+//!    rest, from the rest window's start time on the eve to its end time on
+//!    the day after the block; overlapping the weekly rest changes nothing.
+//!    Which days form a block is decided by the caller (the API's table).
 //! 9. **Night premium**: none by law (params note); a workplace may add one
 //!    in basis points on top of every night-window minute's rate.
-//! 10. **Holidays** are not handled yet (needs the holiday calendar, T2.5).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -59,8 +62,8 @@ use serde::Serialize;
 use serde_json::Value;
 
 use crate::clock::{
-    MINUTES_PER_DAY, MINUTES_PER_WEEK, add_days, date_of_local_minute, local_minute, sunday_zero,
-    time_zone, weekday_of_local_minute,
+    MINUTES_PER_DAY, MINUTES_PER_WEEK, add_days, date_of_local_minute, local_minute,
+    local_minute_at, sunday_zero, time_zone, weekday_of_local_minute,
 };
 use crate::error::{RulesError, ShiftProblem};
 use crate::money::{Agorot, Minutes, RateBp};
@@ -109,6 +112,14 @@ pub struct WeekTime {
 pub struct RestWindow {
     pub start: WeekTime,
     pub end: WeekTime,
+}
+
+/// A run of consecutive holiday rest days (local dates, inclusive), for
+/// example Rosh Hashana = two days. Paid like the weekly rest (step 8b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HolidayBlock {
+    pub first: Date,
+    pub last: Date,
 }
 
 /// One overtime tier: from the `after_overtime_minutes`-th overtime minute
@@ -173,6 +184,8 @@ pub struct WorkplaceRules {
     pub overrides: PayOverrides,
     /// Rate history, any order; the latest `effective_from <= day` applies.
     pub rates: Vec<RateChange>,
+    /// Holiday rest days (step 8b). Empty: no holiday premium.
+    pub holidays: Vec<HolidayBlock>,
 }
 
 impl WorkplaceRules {
@@ -189,6 +202,7 @@ impl WorkplaceRules {
             five_day_short_day: None,
             overrides: PayOverrides::default(),
             rates: Vec::new(),
+            holidays: Vec::new(),
         }
     }
 
@@ -250,6 +264,33 @@ impl WorkplaceRules {
                 }
             }
         }
+    }
+}
+
+impl WorkplaceRules {
+    /// Local-minute ranges `[start, end)` paid as rest because of a holiday
+    /// (step 8b): with a rest window, from its start time on the eve to its
+    /// end time on the day after the block (Friday 16:00 -> Sunday 04:00
+    /// becomes eve 16:00 -> day after 04:00); without one, the block's own
+    /// calendar days. Overlaps with the weekly rest are simply the same rest
+    /// (no double premium).
+    fn holiday_ranges(&self) -> Result<Vec<(i64, i64)>, RulesError> {
+        self.holidays
+            .iter()
+            .map(|b| {
+                let (start, end) = match self.rest_window {
+                    Some(w) => (
+                        local_minute_at(add_days(b.first, -1)?, w.start.minute_of_day)?,
+                        local_minute_at(add_days(b.last, 1)?, w.end.minute_of_day)?,
+                    ),
+                    None => (
+                        local_minute_at(b.first, 0)?,
+                        local_minute_at(add_days(b.last, 1)?, 0)?,
+                    ),
+                };
+                Ok((start, end))
+            })
+            .collect()
     }
 }
 
@@ -568,11 +609,13 @@ pub(crate) fn classify(
 ) -> Result<Classified, RulesError> {
     let tz = time_zone(time_zone_name)?;
     let mut ids = BTreeSet::new();
+    let mut holiday_ranges = Vec::with_capacity(workplaces.len());
     for wp in workplaces {
         wp.validate()?;
         if !ids.insert(wp.id) {
             return Err(RulesError::DuplicateWorkplace(wp.id));
         }
+        holiday_ranges.push(wp.holiday_ranges()?);
     }
 
     let mut cache = ParamsCache {
@@ -601,6 +644,7 @@ pub(crate) fn classify(
             &tz,
             hours,
             &workplaces[wp_index],
+            &holiday_ranges[wp_index],
             shift.pay_adjustment_bp,
             start,
             end,
@@ -702,10 +746,12 @@ fn shift_minutes(shift: &ShiftInput) -> Result<(i64, i64), ShiftProblem> {
 /// Appends the shift's minutes as runs of constant (night, rest) class.
 /// Each minute is classified by its own local time, so clock changes and
 /// midnight crossings need no special case.
+#[allow(clippy::too_many_arguments)]
 fn build_pieces(
     tz: &TimeZone,
     hours: &HoursParams,
     wp: &WorkplaceRules,
+    holidays: &[(i64, i64)],
     adjustment_bp: i32,
     start: i64,
     end: i64,
@@ -714,7 +760,8 @@ fn build_pieces(
     let mut current: Option<Piece> = None;
     for minute in start..end {
         let local = local_minute(tz, minute)?;
-        let (night, rest) = (hours.in_night(local), wp.in_rest(local));
+        let rest = wp.in_rest(local) || holidays.iter().any(|&(s, e)| (s..e).contains(&local));
+        let night = hours.in_night(local);
         match current.as_mut() {
             Some(p) if p.night == night && p.rest == rest => p.len += 1,
             _ => {

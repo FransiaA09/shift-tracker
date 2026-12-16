@@ -37,7 +37,7 @@ pub use params::{
     ParamsMeta, Problem, SourceType, UnverifiedEntry, Violation, load_params, params_2026,
 };
 pub use worktime::{
-    BASE_RATE_BP, Bucket, BucketKind, HoursParams, MAX_SHIFT_MINUTES, OvertimeTier, PayOverrides,
-    RateChange, RestWindow, ScheduleType, ShiftInput, Warning, WeekTime, WeekType, Workday,
-    WorkplaceRules,
+    BASE_RATE_BP, Bucket, BucketKind, HolidayBlock, HoursParams, MAX_SHIFT_MINUTES, OvertimeTier,
+    PayOverrides, RateChange, RestWindow, ScheduleType, ShiftInput, Warning, WeekTime, WeekType,
+    Workday, WorkplaceRules,
 };
