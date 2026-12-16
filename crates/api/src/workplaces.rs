@@ -88,13 +88,21 @@ impl PayRuleKind {
     }
 }
 
-/// One editable overtime tier or premium. An empty list means "use the law's defaults from
-/// crates/rules/params".
+/// One editable overtime tier or premium. Kinds absent from the list use the law's defaults
+/// from crates/rules/params. Mapping onto the engine (`shift_rules::PayOverrides`):
+/// - `daily_overtime`: the overtime tiers, in order. `after_minutes` counts overtime minutes
+///   of the day (the first tier starts at 0, starts strictly increase); `percent_bp` is the
+///   tier's rate (12 500 = 125 %).
+/// - `weekly_overtime` (at most one): `after_minutes` is the weekly standard; `percent_bp`
+///   is stored but unused (weekly excess is paid at the daily tiers).
+/// - `rest_day` (at most one): rate for minutes in the weekly rest.
+/// - `night` (at most one): premium added to minutes in the night window.
+/// - `holiday` (at most one): stored; not used by the engine yet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PayRule {
     pub kind: PayRuleKind,
-    /// Tier start in minutes (overtime kinds only; null otherwise).
+    /// Tier start or weekly standard in minutes (overtime kinds only; null otherwise).
     #[serde(default)]
     pub after_minutes: Option<i64>,
     pub percent_bp: i64,
@@ -201,7 +209,22 @@ impl WorkplaceInput {
                             (false, None) => false,
                         }
                 });
-            if bad {
+            let tiers: Vec<i64> = rules
+                .iter()
+                .filter(|r| r.kind == PayRuleKind::DailyOvertime)
+                .filter_map(|r| r.after_minutes)
+                .collect();
+            let tiers_bad = tiers.first().is_some_and(|first| *first != 0)
+                || tiers.windows(2).any(|w| w[0] >= w[1]);
+            let duplicated = [
+                PayRuleKind::WeeklyOvertime,
+                PayRuleKind::RestDay,
+                PayRuleKind::Night,
+                PayRuleKind::Holiday,
+            ]
+            .iter()
+            .any(|k| rules.iter().filter(|r| r.kind == *k).count() > 1);
+            if bad || tiers_bad || duplicated {
                 return Err(ApiError::InvalidInput("invalid_pay_rule"));
             }
         }
@@ -586,22 +609,21 @@ pub async fn list_rates(
     Ok(Json(rows.into_iter().map(|(d, r)| rate(d, r)).collect()))
 }
 
-/// `POST /api/workplaces/{id}/rates` → 201 `Rate` (new date) or 200 `Rate` (the rate for an
-/// existing date replaced). Idempotent per `(workplace, effective_from)`.
-pub async fn put_rate(
-    State(state): State<AppState>,
-    Path(raw_id): Path<String>,
-    ApiJson(body): ApiJson<RateInput>,
-) -> Result<Response, ApiError> {
-    let id = parse_id(&raw_id)?;
-    let date = parse_date(&body.effective_from)
-        .filter(|d| valid_year(*d))
-        .ok_or(ApiError::InvalidInput("invalid_date"))?;
-    if !(1..=MAX_RATE_AGOROT).contains(&body.hourly_rate_agorot) {
+/// Writes the rate for `(id, effective_from)` and returns the updated workplace.
+/// `must_exist`: refuse with 404 `rate_not_found` when no rate has that date (PATCH).
+async fn write_rate(
+    state: &AppState,
+    id: i64,
+    date: Date,
+    hourly_rate_agorot: i64,
+    must_exist: bool,
+) -> Result<Workplace, ApiError> {
+    if !(1..=MAX_RATE_AGOROT).contains(&hourly_rate_agorot) {
         return Err(ApiError::InvalidInput("invalid_amount"));
     }
     let effective_from = format_date(date);
     let now = state.clock.now();
+    let today = today(state)?;
     let mut tx = state.pool.begin().await?;
     if !exists(&mut *tx, id).await? {
         return Err(ApiError::NotFound("workplace_not_found"));
@@ -613,8 +635,10 @@ pub async fn put_rate(
     .bind(&effective_from)
     .fetch_optional(&mut *tx)
     .await?;
-    let out = rate(effective_from.clone(), body.hourly_rate_agorot);
-    if before != Some(body.hourly_rate_agorot) {
+    if must_exist && before.is_none() {
+        return Err(ApiError::NotFound("rate_not_found"));
+    }
+    if before != Some(hourly_rate_agorot) {
         sqlx::query(
             "INSERT INTO rate_history (workplace_id, effective_from, hourly_rate_agorot, created_at) \
              VALUES (?1, ?2, ?3, ?4) ON CONFLICT (workplace_id, effective_from) \
@@ -622,7 +646,7 @@ pub async fn put_rate(
         )
         .bind(id)
         .bind(&effective_from)
-        .bind(body.hourly_rate_agorot)
+        .bind(hourly_rate_agorot)
         .bind(now)
         .execute(&mut *tx)
         .await?;
@@ -634,18 +658,50 @@ pub async fn put_rate(
                 entity_id: Some(format!("{id}/{effective_from}")),
                 action: if before.is_some() { "update" } else { "create" },
                 before: before.map(|r| serde_json::json!({ "hourly_rate_agorot": r })),
-                after: snapshot(&out),
+                after: snapshot(&rate(effective_from.clone(), hourly_rate_agorot)),
             },
         )
         .await?;
     }
+    let wp = load(&mut tx, id, today).await?.ok_or(ApiError::Internal)?;
     tx.commit().await?;
-    let status = if before.is_some() {
-        StatusCode::OK
-    } else {
-        StatusCode::CREATED
-    };
-    Ok((status, Json(out)).into_response())
+    Ok(wp)
+}
+
+/// `POST /api/workplaces/{id}/rates` `{effective_from, hourly_rate_agorot}` → 201 with the
+/// updated `Workplace`. Idempotent per `(workplace, effective_from)`: posting an existing date
+/// replaces its rate.
+pub async fn put_rate(
+    State(state): State<AppState>,
+    Path(raw_id): Path<String>,
+    ApiJson(body): ApiJson<RateInput>,
+) -> Result<Response, ApiError> {
+    let id = parse_id(&raw_id)?;
+    let date = parse_date(&body.effective_from)
+        .filter(|d| valid_year(*d))
+        .ok_or(ApiError::InvalidInput("invalid_date"))?;
+    let wp = write_rate(&state, id, date, body.hourly_rate_agorot, false).await?;
+    Ok((StatusCode::CREATED, Json(wp)).into_response())
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RatePatch {
+    pub hourly_rate_agorot: i64,
+}
+
+/// `PATCH /api/workplaces/{id}/rates/{effective_from}` `{hourly_rate_agorot}` → 200 with the
+/// updated `Workplace`, or 404 `rate_not_found`.
+pub async fn patch_rate(
+    State(state): State<AppState>,
+    Path((raw_id, raw_date)): Path<(String, String)>,
+    ApiJson(body): ApiJson<RatePatch>,
+) -> Result<Json<Workplace>, ApiError> {
+    let id = parse_id(&raw_id)?;
+    let date = parse_date(&raw_date).ok_or(ApiError::NotFound("rate_not_found"))?;
+    write_rate(&state, id, date, body.hourly_rate_agorot, true)
+        .await
+        .map(Json)
 }
 
 /// `DELETE /api/workplaces/{id}/rates/{effective_from}` → 204, or 404 `rate_not_found`.

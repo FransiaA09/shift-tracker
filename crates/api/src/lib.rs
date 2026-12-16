@@ -20,6 +20,7 @@ pub mod server;
 pub mod shifts;
 pub mod telemetry;
 pub mod time;
+pub mod totals;
 pub mod workplaces;
 
 use auth::limit::Limiter;

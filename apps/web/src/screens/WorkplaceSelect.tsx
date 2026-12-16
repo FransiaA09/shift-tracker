@@ -1,4 +1,4 @@
-import type { Workplace } from '../api/types';
+import type { Workplace, WorkplaceId } from '../api/types';
 import { t } from '../i18n';
 
 /** Workplace picker with the workplace colour next to it; one tap to switch (feature 14). */
@@ -10,8 +10,8 @@ export function WorkplaceSelect({
 }: {
   readonly id: string;
   readonly workplaces: readonly Workplace[];
-  readonly value: string;
-  readonly onChange: (id: string) => void;
+  readonly value: WorkplaceId | null;
+  readonly onChange: (id: WorkplaceId) => void;
 }) {
   const colour = workplaces.find((w) => w.id === value)?.colour;
   return (
@@ -22,9 +22,9 @@ export function WorkplaceSelect({
         <select
           id={id}
           className="input"
-          value={value}
+          value={value ?? ''}
           onChange={(event) => {
-            onChange(event.target.value);
+            onChange(Number(event.target.value));
           }}
         >
           {workplaces.map((w) => (

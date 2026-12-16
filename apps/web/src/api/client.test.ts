@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ApiError, createApi, NetworkError } from './client';
+import { ApiError, createApi, NetworkError, type FetchLike } from './client';
 
 describe('api client', () => {
   it('sends JSON with same-origin credentials and parses the reply', async () => {
-    const fetchMock = vi.fn((_input: string, _init?: RequestInit) => Promise.resolve(new Response(JSON.stringify({ username: 'u' }), { status: 200 })));
+    const fetchMock = vi.fn<FetchLike>(() => Promise.resolve(new Response(JSON.stringify({ username: 'u' }), { status: 200 })));
     const api = createApi(fetchMock);
     await expect(api.me()).resolves.toEqual({ username: 'u' });
     const [path, init] = fetchMock.mock.calls[0] ?? [];
@@ -12,13 +12,13 @@ describe('api client', () => {
   });
 
   it('PUTs a shift to its own id (idempotent upsert)', async () => {
-    const fetchMock = vi.fn((_input: string, _init?: RequestInit) => Promise.resolve(new Response('{}', { status: 200 })));
+    const fetchMock = vi.fn<FetchLike>(() => Promise.resolve(new Response('{}', { status: 200 })));
     const api = createApi(fetchMock);
-    await api.putShift({ id: 'abc', workplace_id: 'w', start_utc: 's', end_utc: null, break_minutes: 0, source: 'clock', note: null });
+    await api.putShift({ id: 'abc', workplace_id: 7, start_utc: 's', end_utc: null, break_minutes: 0, source: 'clock', note: null });
     const [path, init] = fetchMock.mock.calls[0] ?? [];
     expect(path).toBe('/api/shifts/abc');
     expect(init?.method).toBe('PUT');
-    expect(JSON.parse(String(init?.body))).toMatchObject({ id: 'abc', end_utc: null });
+    expect(JSON.parse(init?.body as string)).toMatchObject({ id: 'abc', workplace_id: 7, end_utc: null });
   });
 
   it('maps error bodies to ApiError with the contract code', async () => {
@@ -44,7 +44,7 @@ describe('api client', () => {
   });
 
   it('builds query strings for shifts, totals and holidays', async () => {
-    const fetchMock = vi.fn((_input: string, _init?: RequestInit) => Promise.resolve(new Response('[]', { status: 200 })));
+    const fetchMock = vi.fn<FetchLike>(() => Promise.resolve(new Response('[]', { status: 200 })));
     const api = createApi(fetchMock);
     await api.listShifts('2026-12-01', '2026-12-31');
     await api.totals('2026-12');

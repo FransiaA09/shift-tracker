@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { MonthTotals, Workplace } from '../api/types';
+import type { MonthTotals, WeekTotals, Workplace, WorkplaceId } from '../api/types';
 import { Screen } from '../components/Screen';
 import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
@@ -82,7 +82,7 @@ export function TotalsScreen() {
   );
 }
 
-function nameOf(workplaces: readonly Workplace[], id: string): { name: string; colour: string } {
+function nameOf(workplaces: readonly Workplace[], id: WorkplaceId): { name: string; colour: string } {
   const w = workplaces.find((x) => x.id === id);
   return { name: w?.name ?? t('totals.unknown_workplace'), colour: w?.colour ?? 'transparent' };
 }
@@ -125,6 +125,12 @@ export function TotalsBody({ totals, workplaces, view }: { readonly totals: Mont
             </article>
           );
         })}
+      {view === 'week' && totals.workplaces.length > 1 && (
+        <article className="card">
+          <h3 className="card-title">{t('totals.all_workplaces')}</h3>
+          <WeekTable weeks={totals.combined.weeks} />
+        </article>
+      )}
       {view === 'week' &&
         totals.workplaces.map((w) => {
           const { name, colour } = nameOf(workplaces, w.workplace_id);
@@ -134,30 +140,7 @@ export function TotalsBody({ totals, workplaces, view }: { readonly totals: Mont
                 <span className="chip-dot" style={{ backgroundColor: colour }} />
                 {name}
               </h3>
-              <table className="table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t('totals.week_of')}</th>
-                    <th scope="col">{t('totals.worked')}</th>
-                    <th scope="col">{t('totals.gross')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {w.weeks.map((week) => (
-                    <tr key={week.week_start}>
-                      <td>
-                        <bdi>{formatShortDate(week.week_start)}</bdi>
-                      </td>
-                      <td>
-                        <bdi>{formatDuration(week.worked_minutes)}</bdi>
-                      </td>
-                      <td>
-                        <bdi>{formatAgorot(week.gross_agorot)}</bdi>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <WeekTable weeks={w.weeks} />
             </article>
           );
         })}
@@ -206,5 +189,35 @@ export function CombinedTotals({ totals, workplaces }: { readonly totals: MonthT
         </ul>
       )}
     </article>
+  );
+}
+
+/** Weekly rows as computed by the server (ADR-0004: no sums in the browser). */
+function WeekTable({ weeks }: { readonly weeks: readonly WeekTotals[] }) {
+  return (
+    <table className="table">
+      <thead>
+        <tr>
+          <th scope="col">{t('totals.week_of')}</th>
+          <th scope="col">{t('totals.worked')}</th>
+          <th scope="col">{t('totals.gross')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {weeks.map((week) => (
+          <tr key={week.week_start}>
+            <td>
+              <bdi>{formatShortDate(week.week_start)}</bdi>
+            </td>
+            <td>
+              <bdi>{formatDuration(week.worked_minutes)}</bdi>
+            </td>
+            <td>
+              <bdi>{formatAgorot(week.gross_agorot)}</bdi>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

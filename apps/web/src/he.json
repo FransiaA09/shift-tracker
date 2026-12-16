@@ -136,7 +136,8 @@
     "unknown_workplace": "מקום עבודה לא ידוע",
     "empty": "אין משמרות בחודש זה.",
     "unverified": "חלק מהפרמטרים בחישוב עוד לא אומתו ({count}). הסכומים הם הערכה.",
-    "params_version": "גרסת פרמטרים: {version}"
+    "params_version": "גרסת פרמטרים: {version}",
+    "all_workplaces": "כל מקומות העבודה"
   },
   "workplaces": {
     "add": "הוספת מקום עבודה",

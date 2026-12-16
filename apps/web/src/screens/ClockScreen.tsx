@@ -101,6 +101,9 @@ function Clock({ workplaces }: { readonly workplaces: readonly Workplace[] }) {
   const elapsed = openShift === null ? 0 : Math.max(0, nowMs - Date.parse(openShift.start_utc));
 
   const start = async (): Promise<void> => {
+    if (workplaceId === null) {
+      return;
+    }
     const at = now();
     const shift: ShiftInput = {
       id: newId(),
@@ -169,7 +172,7 @@ function Clock({ workplaces }: { readonly workplaces: readonly Workplace[] }) {
         running={openShift !== null}
         label={openShift === null ? t('clock.hold_to_start') : t('clock.hold_to_stop')}
         confirmLabel={openShift === null ? t('clock.confirm_start') : t('clock.confirm_stop')}
-        disabled={openShift === null && workplaceId === ''}
+        disabled={openShift === null && workplaceId === null}
         onComplete={() => {
           const action = openShift === null ? start() : stop(openShift);
           action.catch((error: unknown) => {

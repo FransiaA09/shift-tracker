@@ -1,4 +1,4 @@
-import type { Holiday, Me, MonthTotals, Rate, Shift, ShiftInput, Workplace, WorkplaceInput } from './types';
+import type { Holiday, Me, MonthTotals, Rate, Shift, ShiftInput, Workplace, WorkplaceId, WorkplaceInput } from './types';
 
 /** An HTTP error response from the API (status >= 400), with the contract's error code when present. */
 export class ApiError extends Error {
@@ -81,10 +81,10 @@ export function createApi(fetchImpl: FetchLike) {
 
     listWorkplaces: () => json<Workplace[]>('GET', '/api/workplaces'),
     createWorkplace: (input: WorkplaceInput) => json<Workplace>('POST', '/api/workplaces', input),
-    updateWorkplace: (id: string, input: WorkplaceInput) => json<Workplace>('PUT', `/api/workplaces/${enc(id)}`, input),
-    archiveWorkplace: (id: string) => empty('POST', `/api/workplaces/${enc(id)}/archive`),
-    listRates: (id: string) => json<Rate[]>('GET', `/api/workplaces/${enc(id)}/rates`),
-    addRate: (id: string, rate: Rate) => empty('POST', `/api/workplaces/${enc(id)}/rates`, rate),
+    updateWorkplace: (id: WorkplaceId, input: WorkplaceInput) => json<Workplace>('PUT', `/api/workplaces/${id}`, input),
+    archiveWorkplace: (id: WorkplaceId) => empty('POST', `/api/workplaces/${id}/archive`),
+    listRates: (id: WorkplaceId) => json<Rate[]>('GET', `/api/workplaces/${id}/rates`),
+    addRate: (id: WorkplaceId, rate: Rate) => json<Workplace>('POST', `/api/workplaces/${id}/rates`, rate),
 
     putShift: (shift: ShiftInput) => json<Shift>('PUT', `/api/shifts/${enc(shift.id)}`, shift),
     deleteShift: (id: string) => empty('DELETE', `/api/shifts/${enc(id)}`),

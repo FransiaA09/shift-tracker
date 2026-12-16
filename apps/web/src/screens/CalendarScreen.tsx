@@ -1,11 +1,11 @@
 import { useCallback, useState } from 'react';
-import type { Holiday, Shift, Workplace } from '../api/types';
+import type { Holiday, Shift, Workplace, WorkplaceId } from '../api/types';
 import { Screen } from '../components/Screen';
 import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
 import { t } from '../i18n';
 import { defaultWorkplaceId } from '../lib/prefs';
-import { formatDuration, formatLongDate, hebrewDate, jerusalemDate, jerusalemTime, minutesBetween, monthGrid, monthOf, weekdayNames } from '../lib/time';
+import { formatDuration, formatLongDate, formatMonthTitle, hebrewDate, jerusalemDate, jerusalemTime, minutesBetween, monthGrid, monthOf, weekdayNames } from '../lib/time';
 import { overlayPending } from '../offline/outbox';
 import { useOutbox, useServices } from '../services';
 import { useWorkplaces } from './ClockScreen';
@@ -79,7 +79,7 @@ export function CalendarScreen() {
             </span>
           ))}
         </div>
-        <ol className="calendar-grid">
+        <ol className="calendar-grid" aria-label={formatMonthTitle(month)}>
           {grid.map((date) => {
             const dayShifts = shiftsOn(date);
             const holiday = holidayOn(date);
@@ -140,7 +140,7 @@ export function CalendarScreen() {
   );
 }
 
-function colourOf(workplaces: readonly Workplace[], id: string): string {
+function colourOf(workplaces: readonly Workplace[], id: WorkplaceId): string {
   return workplaces.find((w) => w.id === id)?.colour ?? 'currentColor';
 }
 

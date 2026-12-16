@@ -3,7 +3,7 @@
  * observable behaviour: idempotent PUT, 409 on a second open shift, soft delete, 401 without a session.
  */
 import { createApi, type FetchLike } from '../api/client';
-import type { Holiday, MonthTotals, Rate, Shift, Workplace, WorkplaceInput } from '../api/types';
+import type { Holiday, MonthTotals, Rate, Shift, Workplace, WorkplaceId, WorkplaceInput } from '../api/types';
 import { Outbox } from '../offline/outbox';
 import { memoryStorage, type OutboxStorage } from '../offline/storage';
 import type { Services } from '../services';
@@ -22,7 +22,7 @@ export interface FakeServerOptions {
 
 export function workplaceFixture(patch: Partial<Workplace> = {}): Workplace {
   return {
-    id: 'wp-1',
+    id: 1,
     name: 'Alpha',
     colour: '#1f6fb2',
     schedule_type: 'shift_based',
@@ -48,7 +48,7 @@ export function createFakeServer(options: FakeServerOptions = {}) {
     password: 'correct horse',
     phrase: 'alpha beta gamma',
     workplaces: [] as Workplace[],
-    rates: new Map<string, Rate[]>(),
+    rates: new Map<WorkplaceId, Rate[]>(),
     shifts: new Map<string, Shift>(),
     deleted: new Set<string>(),
     holidays: [] as Holiday[],
@@ -60,7 +60,7 @@ export function createFakeServer(options: FakeServerOptions = {}) {
   };
   const minimum = options.minimumRateAgorot ?? 0;
 
-  const currentRate = (id: string): number | null => {
+  const currentRate = (id: WorkplaceId): number | null => {
     const list = state.rates.get(id) ?? [];
     const sorted = [...list].sort((a, b) => b.effective_from.localeCompare(a.effective_from));
     return sorted[0]?.hourly_rate_agorot ?? null;
@@ -105,6 +105,7 @@ export function createFakeServer(options: FakeServerOptions = {}) {
       if (b.username === state.username && b.recovery_phrase === state.phrase) {
         state.password = b.new_password;
         state.phrase = 'delta epsilon zeta';
+        state.authed = true; // the real API signs the caller in (T1.3)
         return json(200, { new_recovery_phrase: state.phrase });
       }
       return error(401, 'invalid_recovery');
@@ -133,13 +134,13 @@ export function createFakeServer(options: FakeServerOptions = {}) {
         return json(200, state.workplaces.map(view));
       }
       const input = body as WorkplaceInput;
-      const created: Workplace = { ...input, id: `wp-new-${state.nextId++}`, archived: false, current_rate_agorot: null };
+      const created: Workplace = { ...input, id: 100 + state.nextId++, archived: false, current_rate_agorot: null };
       state.workplaces.push(created);
       return json(200, view(created));
     }
     const wp = /^\/api\/workplaces\/([^/]+)(\/archive|\/rates)?$/.exec(path);
     if (wp !== null) {
-      const id = decodeURIComponent(wp[1] ?? '');
+      const id = Number(wp[1]);
       const index = state.workplaces.findIndex((w) => w.id === id);
       const existing = state.workplaces[index];
       if (existing === undefined) {
@@ -155,7 +156,7 @@ export function createFakeServer(options: FakeServerOptions = {}) {
         }
         const rate = body as Rate;
         state.rates.set(id, [...(state.rates.get(id) ?? []).filter((r) => r.effective_from !== rate.effective_from), rate]);
-        return empty(201);
+        return json(201, view(existing));
       }
       const updated = { ...existing, ...(body as WorkplaceInput) };
       state.workplaces[index] = updated;
@@ -183,6 +184,10 @@ export function createFakeServer(options: FakeServerOptions = {}) {
         return empty();
       }
       const shift = body as Shift;
+      // Like the real API (serde): a workplace_id that is not an integer is an invalid body.
+      if (!Number.isInteger(shift.workplace_id)) {
+        return error(422, 'invalid_body');
+      }
       if (shift.end_utc === null) {
         const open = [...state.shifts.values()].find((s) => s.end_utc === null && s.id !== id);
         if (open !== undefined) {
@@ -199,7 +204,7 @@ export function createFakeServer(options: FakeServerOptions = {}) {
         return json(200, {
           month: query.get('month') ?? '',
           workplaces: [],
-          combined: { worked_minutes: 0, gross_agorot: 0 },
+          combined: { worked_minutes: 0, gross_agorot: 0, weeks: [] },
           params_version: '2026.2',
           unverified_params: [],
         });

@@ -340,28 +340,26 @@ pub async fn delete(
     if let Some(old) = load(&mut tx, &id).await?
         && !old.deleted
     {
-        {
-            sqlx::query(
-                "UPDATE shift SET deleted_at = max(?1, created_at), updated_at = max(?1, created_at) \
-                 WHERE id = ?2",
-            )
-            .bind(now)
-            .bind(&id)
-            .execute(&mut *tx)
-            .await?;
-            audit::record(
-                &mut *tx,
-                audit::Entry {
-                    at: now,
-                    entity: "shift",
-                    entity_id: Some(id.clone()),
-                    action: "delete",
-                    before: serde_json::to_value(to_shift(&id, &old.fields, old.updated_at)).ok(),
-                    after: None,
-                },
-            )
-            .await?;
-        }
+        sqlx::query(
+            "UPDATE shift SET deleted_at = max(?1, created_at), updated_at = max(?1, created_at) \
+             WHERE id = ?2",
+        )
+        .bind(now)
+        .bind(&id)
+        .execute(&mut *tx)
+        .await?;
+        audit::record(
+            &mut *tx,
+            audit::Entry {
+                at: now,
+                entity: "shift",
+                entity_id: Some(id.clone()),
+                action: "delete",
+                before: serde_json::to_value(to_shift(&id, &old.fields, old.updated_at)).ok(),
+                after: None,
+            },
+        )
+        .await?;
     }
     tx.commit().await?;
     Ok(StatusCode::NO_CONTENT.into_response())

@@ -8,7 +8,7 @@ import { memoryStorage, openIdbStorage } from './storage';
 function shift(id: string, patch: Partial<ShiftInput> = {}): ShiftInput {
   return {
     id,
-    workplace_id: 'wp-1',
+    workplace_id: 1,
     start_utc: '2026-12-16T06:00:00Z',
     end_utc: null,
     break_minutes: 0,

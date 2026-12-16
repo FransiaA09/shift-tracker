@@ -24,6 +24,7 @@ export function LoginScreen({ onSignedIn }: { readonly onSignedIn: () => void })
     />
   ) : (
     <RecoverForm
+      onSignedIn={onSignedIn}
       onBack={() => {
         setMode('login');
       }}
@@ -111,7 +112,8 @@ function LoginForm({ onSignedIn, onRecover }: { readonly onSignedIn: () => void;
   );
 }
 
-function RecoverForm({ onBack }: { readonly onBack: () => void }) {
+/** The server signs the caller in after a successful recovery (T1.3), so "saved" continues into the app. */
+function RecoverForm({ onBack, onSignedIn }: { readonly onBack: () => void; readonly onSignedIn: () => void }) {
   const { api } = useServices();
   const uid = useId();
   const [username, setUsername] = useState('');
@@ -158,7 +160,7 @@ function RecoverForm({ onBack }: { readonly onBack: () => void }) {
           className="button button-primary"
           onClick={() => {
             setNewPhrase(null);
-            onBack();
+            onSignedIn();
           }}
         >
           {t('auth.phrase_saved')}

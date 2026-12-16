@@ -1,9 +1,7 @@
 //! The legal minimum wage in force on a date, read from `crates/rules/params` (rule 3: no
 //! amount in this crate). Used only to warn when an hourly rate is below it.
 //!
-//! The hourly figure is `minimum_wage.hourly_182` (the hourly minimum for the standard
-//! 42-hour week). Inference: the stricter of the two published hourly figures, so the
-//! warning errs towards showing.
+//! The hourly figure is `shift_rules::minimum_hourly_wage` (`minimum_wage.hourly_182`).
 
 use std::sync::OnceLock;
 
@@ -23,7 +21,8 @@ pub struct MinimumWage {
     pub params_version: String,
 }
 
-fn params() -> Option<&'static ParamsFile> {
+/// The parameter file, loaded once.
+pub fn params() -> Option<&'static ParamsFile> {
     static PARAMS: OnceLock<Option<ParamsFile>> = OnceLock::new();
     PARAMS
         .get_or_init(|| match shift_rules::params_2026() {
@@ -53,12 +52,13 @@ fn in_force<'p>(p: &'p ParamsFile, name: &str, date: Date) -> Option<&'p ParamEn
 #[must_use]
 pub fn on(date: Date) -> Option<MinimumWage> {
     let p = params()?;
-    let hourly = in_force(p, "hourly_182", date)?;
+    let hourly = shift_rules::minimum_hourly_wage(p, date).ok()?;
+    let entry = in_force(p, "hourly_182", date)?;
     let monthly = in_force(p, "monthly", date).and_then(|e| e.value_agorot().ok());
     Some(MinimumWage {
         date: format_date(date),
-        effective_from: hourly.effective_from.clone()?,
-        hourly_agorot: hourly.value_agorot().ok()?.0,
+        effective_from: entry.effective_from.clone()?,
+        hourly_agorot: hourly.0,
         monthly_agorot: monthly.map(|a| a.0),
         params_version: p.meta.version.clone(),
     })

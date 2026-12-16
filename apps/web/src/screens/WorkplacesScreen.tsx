@@ -446,7 +446,7 @@ function RatesPanel({ workplace, onDone }: { readonly workplace: Workplace; read
   const { api, now } = useServices();
   const uid = useId();
   const loader = useCallback(() => api.listRates(workplace.id), [api, workplace.id]);
-  const rates = useAsync(loader, workplace.id);
+  const rates = useAsync(loader, String(workplace.id));
   const [from, setFrom] = useState(() => jerusalemDate(new Date(now())));
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState<string | null>(null);

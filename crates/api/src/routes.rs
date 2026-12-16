@@ -8,8 +8,8 @@ use axum::routing::{delete, get, post, put};
 use axum::{Json, Router};
 use serde::Serialize;
 
-use crate::auth::handlers::{self, ApiError};
-use crate::{AppState, holidays, shifts, workplaces};
+use crate::auth::handlers;
+use crate::{AppState, holidays, shifts, totals, workplaces};
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct Health {
@@ -39,14 +39,14 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             "/api/workplaces/{id}/rates/{effective_from}",
-            delete(workplaces::delete_rate),
+            delete(workplaces::delete_rate).patch(workplaces::patch_rate),
         )
         .route("/api/minimum-wage", get(workplaces::get_minimum_wage))
         .route("/api/shifts", get(shifts::list))
         .route("/api/shifts/open", get(shifts::open))
         .route("/api/shifts/{id}", put(shifts::put).delete(shifts::delete))
         .route("/api/holidays", get(holidays::list))
-        .route("/api/totals", get(totals))
+        .route("/api/totals", get(totals::get))
         .route_layer(from_fn_with_state(state.clone(), handlers::require_session));
 
     Router::new()
@@ -55,12 +55,6 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/recover", post(handlers::recover))
         .merge(private)
         .with_state(state)
-}
-
-/// `GET /api/totals`: reserved for T2.6. TODO(T2.6): call the crates/rules hours and gross
-/// engine once it lands; until then 501 `not_implemented`.
-async fn totals() -> ApiError {
-    ApiError::NotImplemented
 }
 
 /// `GET /api/health`: `200 {"status":"ok"}` when the database answers, otherwise

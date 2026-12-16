@@ -1,4 +1,4 @@
-import type { Workplace } from '../api/types';
+import type { Workplace, WorkplaceId } from '../api/types';
 
 /** Small device-local preferences in localStorage (not secrets, not shift data). */
 const KEYS = {
@@ -28,9 +28,13 @@ function write(key: string, value: string | null): void {
 }
 
 export const prefs = {
-  lastWorkplace: (): string | null => read(KEYS.lastWorkplace),
-  setLastWorkplace: (id: string): void => {
-    write(KEYS.lastWorkplace, id);
+  lastWorkplace: (): WorkplaceId | null => {
+    const raw = read(KEYS.lastWorkplace);
+    const id = raw === null ? Number.NaN : Number(raw);
+    return Number.isInteger(id) ? id : null;
+  },
+  setLastWorkplace: (id: WorkplaceId): void => {
+    write(KEYS.lastWorkplace, String(id));
   },
   /** Last workplace list seen online, so the clock works offline. */
   cachedWorkplaces: (): Workplace[] => {
@@ -55,8 +59,8 @@ export const prefs = {
 };
 
 /** The workplace the clock and the form open on: the last used one if still active, else the first active. */
-export function defaultWorkplaceId(list: readonly Workplace[]): string {
+export function defaultWorkplaceId(list: readonly Workplace[]): WorkplaceId | null {
   const active = list.filter((w) => !w.archived);
   const last = prefs.lastWorkplace();
-  return active.find((w) => w.id === last)?.id ?? active[0]?.id ?? '';
+  return active.find((w) => w.id === last)?.id ?? active[0]?.id ?? null;
 }

@@ -57,8 +57,6 @@ pub enum ApiError {
     },
     /// 410: the shift was deleted; a replayed PUT must not bring it back.
     ShiftDeleted,
-    /// 501: route reserved for a later task.
-    NotImplemented,
     Internal,
 }
 
@@ -81,7 +79,6 @@ fn message(code: &str) -> &'static str {
         "unknown_workplace" => "workplace_id does not name an existing workplace",
         "open_shift_exists" => "another shift is already open; stop it first",
         "shift_deleted" => "this shift was deleted",
-        "not_implemented" => "not implemented yet",
         "invalid_id" => "id must be a lowercase UUID v4",
         "id_mismatch" => "id in the body differs from the id in the path",
         "invalid_name" => "name must be 1 to 100 characters",
@@ -115,7 +112,6 @@ impl IntoResponse for ApiError {
             Self::NotFound(code) => (StatusCode::NOT_FOUND, code),
             Self::OpenShiftExists { .. } => (StatusCode::CONFLICT, "open_shift_exists"),
             Self::ShiftDeleted => (StatusCode::GONE, "shift_deleted"),
-            Self::NotImplemented => (StatusCode::NOT_IMPLEMENTED, "not_implemented"),
             Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "internal"),
         };
         let open_shift_id = match &self {

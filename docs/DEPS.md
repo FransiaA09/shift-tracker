@@ -180,3 +180,7 @@ Transitive packages: 214 in total in `apps/web/pnpm-lock.yaml`, all covered by t
 
 - **To verify (conductor or architect):** the registry metadata for `react` and `react-dom` 19.3.1 gives the repository as `github.com/react/react`, where earlier releases used `github.com/facebook/react` (Established for the current value). The publishing accounts (`fb`, `react-bot`) are the usual ones. A repository-organisation move is the likely explanation, but that is an Inference worth one look.
 - **Note:** the owner rejected creating `apps/web/.npmrc` (with `ignore-scripts=true`, `save-exact=true`). Scripts therefore stay disabled only by passing `--ignore-scripts` on every install, as CLAUDE.md requires. Exact pins are hand-written. If the owner wants a persistent setting, it needs their approval.
+
+## T2.8 PDF spike (2026-12-16)
+- `typst`, `typst-pdf`, `typst-layout` 0.15.1: chosen for the monthly PDF (ADR-0005 option 2). Adds ~370 crates and ~40 MB to the binary; renders in ~6 ms with 23 MB peak memory. Details: `docs/spikes/t2.8-pdf/README.md`. Not yet added to the workspace (T4.3).
+- `fake-indexeddb` 6.2.9 (web, dev only, exact pin): tests that the offline outbox survives an app restart.

@@ -4,10 +4,13 @@
  * Money in integer agorot, durations in integer minutes, instants as ISO-8601 UTC strings.
  */
 
+/** Workplace ids are server-assigned integers; shift ids are client UUID strings. */
+export type WorkplaceId = number;
+
 export type ScheduleType = 'shift_based' | 'day_five_day';
 
 export interface Workplace {
-  readonly id: string;
+  readonly id: WorkplaceId;
   readonly name: string;
   readonly colour: string;
   readonly schedule_type: ScheduleType;
@@ -35,7 +38,7 @@ export type ShiftSource = 'clock' | 'manual';
 
 export interface Shift {
   readonly id: string;
-  readonly workplace_id: string;
+  readonly workplace_id: WorkplaceId;
   readonly start_utc: string;
   readonly end_utc: string | null;
   readonly break_minutes: number;
@@ -58,7 +61,7 @@ export interface WeekTotals {
 }
 
 export interface WorkplaceTotals {
-  readonly workplace_id: string;
+  readonly workplace_id: WorkplaceId;
   readonly worked_minutes: number;
   readonly regular_minutes: number;
   readonly overtime_minutes: readonly OvertimeBucket[];
@@ -69,13 +72,14 @@ export interface WorkplaceTotals {
 export interface MonthTotals {
   readonly month: string;
   readonly workplaces: readonly WorkplaceTotals[];
-  readonly combined: { readonly worked_minutes: number; readonly gross_agorot: number };
+  readonly combined: { readonly worked_minutes: number; readonly gross_agorot: number; readonly weeks: readonly WeekTotals[] };
   readonly params_version: string;
   readonly unverified_params: readonly string[];
 }
 
 export interface Holiday {
   readonly date: string;
+  readonly key: string;
   readonly name_he: string;
   readonly kind: string;
 }

@@ -1,5 +1,5 @@
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
-import type { Shift, ShiftInput, Workplace } from '../api/types';
+import type { Shift, ShiftInput, Workplace, WorkplaceId } from '../api/types';
 import { t } from '../i18n';
 import { prefs } from '../lib/prefs';
 import { addDays, formatDuration, formatShortDate, jerusalemDate, jerusalemTime, minutesBetween, toIsoUtc, zonedToUtc } from '../lib/time';
@@ -13,7 +13,7 @@ interface ShiftFormProps {
   /** Edit this shift; when absent the form adds a new manual shift. */
   readonly initial?: Shift;
   readonly defaultDate: string;
-  readonly defaultWorkplaceId: string;
+  readonly defaultWorkplaceId: WorkplaceId | null;
   /** Back-fill mode: after saving, stay in the form and move to the next day (T2.4). */
   readonly stayAfterSave?: boolean;
   readonly onDone?: (outcome: SaveOutcome | 'deleted', shift: ShiftInput) => void;
@@ -21,7 +21,7 @@ interface ShiftFormProps {
 }
 
 interface Fields {
-  workplaceId: string;
+  workplaceId: WorkplaceId | null;
   date: string;
   start: string;
   end: string;
@@ -57,7 +57,7 @@ function toInstants(f: Fields): { start: Date; end: Date | null } {
 type FieldError = 'required' | 'break_too_long' | 'invalid_break';
 
 function validate(f: Fields, allowOpen: boolean): FieldError | null {
-  if (f.workplaceId === '' || f.date === '' || f.start === '' || (f.end === '' && !allowOpen)) {
+  if (f.workplaceId === null || f.date === '' || f.start === '' || (f.end === '' && !allowOpen)) {
     return 'required';
   }
   const breakMinutes = Number(f.breakMinutes === '' ? '0' : f.breakMinutes);
@@ -85,7 +85,7 @@ export function ShiftForm(props: ShiftFormProps) {
   const active = workplaces.filter((w) => !w.archived || w.id === fields.workplaceId);
   const allowOpen = initial?.end_utc === null;
 
-  const set = (key: keyof Fields) => (value: string) => {
+  const set = (key: Exclude<keyof Fields, 'workplaceId'>) => (value: string) => {
     setFields((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -114,14 +114,15 @@ export function ShiftForm(props: ShiftFormProps) {
     event.preventDefault();
     const problem = validate(fields, allowOpen);
     setError(problem);
-    if (problem !== null) {
+    const workplaceId = fields.workplaceId;
+    if (problem !== null || workplaceId === null) {
       return;
     }
     setBusy(true);
     const { start, end } = toInstants(fields);
     const shift: ShiftInput = {
       id: initial?.id ?? newId(),
-      workplace_id: fields.workplaceId,
+      workplace_id: workplaceId,
       start_utc: toIsoUtc(start),
       end_utc: end === null ? null : toIsoUtc(end),
       break_minutes: Number(fields.breakMinutes || '0'),
@@ -168,7 +169,9 @@ export function ShiftForm(props: ShiftFormProps) {
         void submit(event);
       }}
     >
-      <WorkplaceSelect id={`${uid}-workplace`} workplaces={active} value={fields.workplaceId} onChange={set('workplaceId')} />
+      <WorkplaceSelect id={`${uid}-workplace`} workplaces={active} value={fields.workplaceId} onChange={(id) => {
+          setFields((prev) => ({ ...prev, workplaceId: id }));
+        }} />
       <div className="field-row">
         <div className="field">
           <label htmlFor={`${uid}-date`}>{t('shift_form.date')}</label>
