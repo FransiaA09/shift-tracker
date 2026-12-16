@@ -29,6 +29,10 @@ export function workplaceFixture(patch: Partial<Workplace> = {}): Workplace {
     week_days: 6,
     start_date: '2025-01-01',
     daily_standard_minutes: null,
+    daily_standard_before_rest_minutes: null,
+    rest_window: null,
+    weekly_counts_all_hours: false,
+    ignore_night_day_standard: false,
     travel_enabled: false,
     travel_monthly_agorot: 0,
     ni_enabled: true,
@@ -36,6 +40,7 @@ export function workplaceFixture(patch: Partial<Workplace> = {}): Workplace {
     archived: false,
     current_rate_agorot: 5000,
     below_minimum_wage: false,
+    pay_rules: [],
     ...patch,
   };
 }
@@ -134,7 +139,17 @@ export function createFakeServer(options: FakeServerOptions = {}) {
         return json(200, state.workplaces.map(view));
       }
       const input = body as WorkplaceInput;
-      const created: Workplace = { ...input, id: 100 + state.nextId++, archived: false, current_rate_agorot: null };
+      const created: Workplace = {
+        daily_standard_before_rest_minutes: null,
+        rest_window: null,
+        weekly_counts_all_hours: false,
+        ignore_night_day_standard: false,
+        pay_rules: [],
+        ...input,
+        id: 100 + state.nextId++,
+        archived: false,
+        current_rate_agorot: null,
+      };
       state.workplaces.push(created);
       return json(200, view(created));
     }
@@ -158,7 +173,8 @@ export function createFakeServer(options: FakeServerOptions = {}) {
         state.rates.set(id, [...(state.rates.get(id) ?? []).filter((r) => r.effective_from !== rate.effective_from), rate]);
         return json(201, view(existing));
       }
-      const updated = { ...existing, ...(body as WorkplaceInput) };
+      // Absent contract terms on PUT keep their stored values (spread skips missing keys).
+      const updated: Workplace = { ...existing, ...(body as WorkplaceInput) };
       state.workplaces[index] = updated;
       return json(200, view(updated));
     }

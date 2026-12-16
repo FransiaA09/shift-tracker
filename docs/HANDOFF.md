@@ -1,4 +1,4 @@
-# Session handoff — 2026-12-16
+# Session handoff — 2026-12-16 (updated end of build session 2)
 
 Read this first in the next session, then `CLAUDE.md`, `TASKS.md`, `docs/DECISIONS.md` (D1–D14), `docs/RULES.md` (light), `docs/api-contract.md`.
 
@@ -30,3 +30,12 @@ Read this first in the next session, then `CLAUDE.md`, `TASKS.md`, `docs/DECISIO
 4. Gate **G2**: owner uses Release 1 for a week.
 
 Owner decisions still open: none blocking. Owner actions pending: create GitHub repo `shift-tracker`; later Tailscale + Vercel accounts.
+
+## Update — build session 2 (2026-12-16)
+- Remote: `origin` = github.com/FransiaA09/shift-tracker (private). Commits `6187f5b`, `cbfb3d7` on `main`, **not pushed yet** (ask owner).
+- Done: T1.3 light login; T2.2 hours engine; T2.6 engine + `/api/totals` + screen; R1 endpoints (workplaces, rates, shifts, holidays, minimum wage); R1 screens; T2.7 backup (review); T2.8 PDF spike (Typst passes, `docs/spikes/t2.8-pdf/`).
+- Verified: 109 Rust tests, 133 web tests, fmt/clippy/deny/audit, lint/typecheck/build. Staging rebuilt; API smoke matched a hand calculation (₪975.00).
+- Staging holds a throwaway user `smoke` and test data from the smoke run.
+- Open owner questions: when the weekly rest starts (default Saturday 00:00–24:00); rest-day overtime rate (to verify).
+- Next: owner tries the UI on staging/phone; T2.9 release; then G2.
+- Owner contract terms (D15) done end to end: engine options, migration 0006, API fields, workplace form section "תנאי שכר לפי חוזה". Owner's weekly example verified on staging (₪3,600.00 at ₪60/h). Open: night shifts 7 h or 8 h standard (`ignore_night_day_standard`).

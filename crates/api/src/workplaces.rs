@@ -57,6 +57,7 @@ pub enum PayRuleKind {
     DailyOvertime,
     WeeklyOvertime,
     RestDay,
+    RestOvertime,
     Night,
     Holiday,
 }
@@ -67,6 +68,7 @@ impl PayRuleKind {
             Self::DailyOvertime => "daily_overtime",
             Self::WeeklyOvertime => "weekly_overtime",
             Self::RestDay => "rest_day",
+            Self::RestOvertime => "rest_overtime",
             Self::Night => "night",
             Self::Holiday => "holiday",
         }
@@ -77,6 +79,7 @@ impl PayRuleKind {
             "daily_overtime" => Some(Self::DailyOvertime),
             "weekly_overtime" => Some(Self::WeeklyOvertime),
             "rest_day" => Some(Self::RestDay),
+            "rest_overtime" => Some(Self::RestOvertime),
             "night" => Some(Self::Night),
             "holiday" => Some(Self::Holiday),
             _ => None,
@@ -84,8 +87,45 @@ impl PayRuleKind {
     }
 
     fn has_tier_start(self) -> bool {
-        matches!(self, Self::DailyOvertime | Self::WeeklyOvertime)
+        matches!(
+            self,
+            Self::DailyOvertime | Self::WeeklyOvertime | Self::RestOvertime
+        )
     }
+}
+
+/// The weekly rest window in local time (contract term): days 0 = Sunday .. 6 = Saturday,
+/// minutes 0..1439, end exclusive, may wrap past Saturday. Null on a workplace = the whole
+/// Saturday.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RestWindow {
+    pub start_day: i64,
+    pub start_minute: i64,
+    pub end_day: i64,
+    pub end_minute: i64,
+}
+
+impl RestWindow {
+    fn is_valid(&self) -> bool {
+        let day = 0..=6;
+        let minute = 0..=1439;
+        day.contains(&self.start_day)
+            && day.contains(&self.end_day)
+            && minute.contains(&self.start_minute)
+            && minute.contains(&self.end_minute)
+            && (self.start_day, self.start_minute) != (self.end_day, self.end_minute)
+    }
+}
+
+/// Distinguishes an absent field (keep) from an explicit `null` (clear).
+#[allow(clippy::option_option)]
+fn present<'de, D, T>(d: D) -> Result<Option<Option<T>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(d).map(Some)
 }
 
 /// One editable overtime tier or premium. Kinds absent from the list use the law's defaults
@@ -96,6 +136,7 @@ impl PayRuleKind {
 /// - `weekly_overtime` (at most one): `after_minutes` is the weekly standard; `percent_bp`
 ///   is stored but unused (weekly excess is paid at the daily tiers).
 /// - `rest_day` (at most one): rate for minutes in the weekly rest.
+/// - `rest_overtime`: overtime tiers inside the rest window, same shape as `daily_overtime`.
 /// - `night` (at most one): premium added to minutes in the night window.
 /// - `holiday` (at most one): stored; not used by the engine yet.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,6 +160,10 @@ pub struct Workplace {
     pub week_days: i64,
     pub start_date: String,
     pub daily_standard_minutes: Option<i64>,
+    pub daily_standard_before_rest_minutes: Option<i64>,
+    pub rest_window: Option<RestWindow>,
+    pub weekly_counts_all_hours: bool,
+    pub ignore_night_day_standard: bool,
     pub travel_enabled: bool,
     pub travel_monthly_agorot: i64,
     pub ni_enabled: bool,
@@ -141,6 +186,17 @@ pub struct WorkplaceInput {
     pub start_date: String,
     #[serde(default)]
     pub daily_standard_minutes: Option<i64>,
+    /// The four contract terms: absent = keep (defaults on create); `null` = the law.
+    #[serde(default, deserialize_with = "present")]
+    #[allow(clippy::option_option)]
+    pub daily_standard_before_rest_minutes: Option<Option<i64>>,
+    #[serde(default, deserialize_with = "present")]
+    #[allow(clippy::option_option)]
+    pub rest_window: Option<Option<RestWindow>>,
+    #[serde(default)]
+    pub weekly_counts_all_hours: Option<bool>,
+    #[serde(default)]
+    pub ignore_night_day_standard: Option<bool>,
     pub travel_enabled: bool,
     #[serde(default)]
     pub travel_monthly_agorot: i64,
@@ -159,6 +215,13 @@ struct Valid {
     week_days: i64,
     start_date: String,
     daily_standard_minutes: Option<i64>,
+    /// `None` = keep (absent in the body).
+    #[allow(clippy::option_option)]
+    daily_standard_before_rest_minutes: Option<Option<i64>>,
+    #[allow(clippy::option_option)]
+    rest_window: Option<Option<RestWindow>>,
+    weekly_counts_all_hours: Option<bool>,
+    ignore_night_day_standard: Option<bool>,
     travel_enabled: bool,
     travel_monthly_agorot: i64,
     ni_enabled: bool,
@@ -196,6 +259,16 @@ impl WorkplaceInput {
         {
             return Err(ApiError::InvalidInput("invalid_daily_standard"));
         }
+        if self
+            .daily_standard_before_rest_minutes
+            .flatten()
+            .is_some_and(|m| !(1..=1440).contains(&m))
+        {
+            return Err(ApiError::InvalidInput("invalid_daily_standard"));
+        }
+        if self.rest_window.flatten().is_some_and(|w| !w.is_valid()) {
+            return Err(ApiError::InvalidInput("invalid_rest_window"));
+        }
         if !(0..=MAX_TRAVEL_AGOROT).contains(&self.travel_monthly_agorot) {
             return Err(ApiError::InvalidInput("invalid_amount"));
         }
@@ -209,13 +282,17 @@ impl WorkplaceInput {
                             (false, None) => false,
                         }
                 });
-            let tiers: Vec<i64> = rules
+            let tiers_bad = [PayRuleKind::DailyOvertime, PayRuleKind::RestOvertime]
                 .iter()
-                .filter(|r| r.kind == PayRuleKind::DailyOvertime)
-                .filter_map(|r| r.after_minutes)
-                .collect();
-            let tiers_bad = tiers.first().is_some_and(|first| *first != 0)
-                || tiers.windows(2).any(|w| w[0] >= w[1]);
+                .any(|kind| {
+                    let tiers: Vec<i64> = rules
+                        .iter()
+                        .filter(|r| r.kind == *kind)
+                        .filter_map(|r| r.after_minutes)
+                        .collect();
+                    tiers.first().is_some_and(|first| *first != 0)
+                        || tiers.windows(2).any(|w| w[0] >= w[1])
+                });
             let duplicated = [
                 PayRuleKind::WeeklyOvertime,
                 PayRuleKind::RestDay,
@@ -235,6 +312,10 @@ impl WorkplaceInput {
             week_days: self.week_days,
             start_date: format_date(start),
             daily_standard_minutes: self.daily_standard_minutes,
+            daily_standard_before_rest_minutes: self.daily_standard_before_rest_minutes,
+            rest_window: self.rest_window,
+            weekly_counts_all_hours: self.weekly_counts_all_hours,
+            ignore_night_day_standard: self.ignore_night_day_standard,
             travel_enabled: self.travel_enabled,
             travel_monthly_agorot: self.travel_monthly_agorot,
             ni_enabled: self.ni_enabled,
@@ -261,7 +342,10 @@ pub fn parse_id(raw: &str) -> Result<i64, ApiError> {
 macro_rules! select_workplace {
     () => {
         "SELECT w.id, w.name, w.colour, w.schedule_type, w.week_days, \
-     w.start_date, w.daily_standard_minutes, w.travel_enabled, w.travel_monthly_amount_agorot, \
+     w.start_date, w.daily_standard_minutes, w.daily_standard_before_rest_minutes, \
+     w.rest_window_start_day, w.rest_window_start_minute, w.rest_window_end_day, \
+     w.rest_window_end_minute, w.weekly_counts_all_hours, w.ignore_night_day_standard, \
+     w.travel_enabled, w.travel_monthly_amount_agorot, \
      w.ni_enabled, w.health_enabled, w.archived_at IS NOT NULL AS archived, \
      (SELECT r.hourly_rate_agorot FROM rate_history r WHERE r.workplace_id = w.id \
         AND r.effective_from <= ?1 ORDER BY r.effective_from DESC LIMIT 1) AS current_rate \
@@ -272,6 +356,23 @@ macro_rules! select_workplace {
 fn from_row(row: &sqlx::sqlite::SqliteRow, today: Date) -> Result<Workplace, sqlx::Error> {
     let schedule: String = row.try_get("schedule_type")?;
     let current: Option<i64> = row.try_get("current_rate")?;
+    let window: (Option<i64>, Option<i64>, Option<i64>, Option<i64>) = (
+        row.try_get("rest_window_start_day")?,
+        row.try_get("rest_window_start_minute")?,
+        row.try_get("rest_window_end_day")?,
+        row.try_get("rest_window_end_minute")?,
+    );
+    let rest_window = match window {
+        (Some(start_day), Some(start_minute), Some(end_day), Some(end_minute)) => {
+            Some(RestWindow {
+                start_day,
+                start_minute,
+                end_day,
+                end_minute,
+            })
+        }
+        _ => None,
+    };
     Ok(Workplace {
         id: row.try_get("id")?,
         name: row.try_get("name")?,
@@ -281,6 +382,10 @@ fn from_row(row: &sqlx::sqlite::SqliteRow, today: Date) -> Result<Workplace, sql
         week_days: row.try_get("week_days")?,
         start_date: row.try_get("start_date")?,
         daily_standard_minutes: row.try_get("daily_standard_minutes")?,
+        daily_standard_before_rest_minutes: row.try_get("daily_standard_before_rest_minutes")?,
+        rest_window,
+        weekly_counts_all_hours: row.try_get("weekly_counts_all_hours")?,
+        ignore_night_day_standard: row.try_get("ignore_night_day_standard")?,
         travel_enabled: row.try_get("travel_enabled")?,
         travel_monthly_agorot: row.try_get("travel_monthly_amount_agorot")?,
         ni_enabled: row.try_get("ni_enabled")?,
@@ -385,6 +490,41 @@ async fn replace_pay_rules(
     Ok(())
 }
 
+/// Writes the contract terms present in the body; absent ones keep their value.
+async fn write_contract_terms(
+    conn: &mut SqliteConnection,
+    id: i64,
+    v: &Valid,
+) -> Result<(), sqlx::Error> {
+    let keep_before_rest = v.daily_standard_before_rest_minutes.is_none();
+    let keep_window = v.rest_window.is_none();
+    let w = v.rest_window.flatten();
+    sqlx::query(
+        "UPDATE workplace SET \
+         daily_standard_before_rest_minutes = CASE WHEN ?2 THEN daily_standard_before_rest_minutes ELSE ?3 END, \
+         rest_window_start_day = CASE WHEN ?4 THEN rest_window_start_day ELSE ?5 END, \
+         rest_window_start_minute = CASE WHEN ?4 THEN rest_window_start_minute ELSE ?6 END, \
+         rest_window_end_day = CASE WHEN ?4 THEN rest_window_end_day ELSE ?7 END, \
+         rest_window_end_minute = CASE WHEN ?4 THEN rest_window_end_minute ELSE ?8 END, \
+         weekly_counts_all_hours = coalesce(?9, weekly_counts_all_hours), \
+         ignore_night_day_standard = coalesce(?10, ignore_night_day_standard) \
+         WHERE id = ?1",
+    )
+    .bind(id)
+    .bind(keep_before_rest)
+    .bind(v.daily_standard_before_rest_minutes.flatten())
+    .bind(keep_window)
+    .bind(w.map(|w| w.start_day))
+    .bind(w.map(|w| w.start_minute))
+    .bind(w.map(|w| w.end_day))
+    .bind(w.map(|w| w.end_minute))
+    .bind(v.weekly_counts_all_hours)
+    .bind(v.ignore_night_day_standard)
+    .execute(&mut *conn)
+    .await?;
+    Ok(())
+}
+
 fn snapshot<T: Serialize>(value: &T) -> Option<serde_json::Value> {
     serde_json::to_value(value).ok()
 }
@@ -437,6 +577,7 @@ pub async fn create(
     .bind(now)
     .fetch_one(&mut *tx)
     .await?;
+    write_contract_terms(&mut tx, id, &v).await?;
     replace_pay_rules(&mut tx, id, v.pay_rules.as_deref().unwrap_or(&[]), now).await?;
     let wp = load(&mut tx, id, today).await?.ok_or(ApiError::Internal)?;
     audit::record(
@@ -489,6 +630,7 @@ pub async fn update(
     .bind(id)
     .execute(&mut *tx)
     .await?;
+    write_contract_terms(&mut tx, id, &v).await?;
     if let Some(rules) = &v.pay_rules {
         replace_pay_rules(&mut tx, id, rules, now).await?;
     }

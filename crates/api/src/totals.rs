@@ -8,8 +8,8 @@ use axum::Json;
 use axum::extract::{RawQuery, State};
 use serde::Serialize;
 use shift_rules::{
-    Bucket, BucketKind, Date, OvertimeTier, PayOverrides, RateBp, RateChange, ScheduleType,
-    ShiftInput, TotalsRequest, Warning, WeekType, WorkplaceRules,
+    Bucket, BucketKind, Date, OvertimeTier, PayOverrides, RateBp, RateChange, RestWindow,
+    ScheduleType, ShiftInput, TotalsRequest, Warning, WeekTime, WeekType, Weekday, WorkplaceRules,
 };
 use sqlx::Row;
 
@@ -89,6 +89,30 @@ fn overtime(buckets: &[Bucket]) -> Vec<OvertimeBucket> {
         .collect()
 }
 
+/// Day 0 = Sunday .. 6 = Saturday (the stored convention) to a weekday.
+fn weekday(day: i64) -> Result<Weekday, ApiError> {
+    Ok(match day {
+        0 => Weekday::Sunday,
+        1 => Weekday::Monday,
+        2 => Weekday::Tuesday,
+        3 => Weekday::Wednesday,
+        4 => Weekday::Thursday,
+        5 => Weekday::Friday,
+        6 => Weekday::Saturday,
+        _ => return Err(ApiError::Internal),
+    })
+}
+
+fn week_time(day: Option<i64>, minute: Option<i64>) -> Result<Option<WeekTime>, ApiError> {
+    match (day, minute) {
+        (Some(d), Some(m)) => Ok(Some(WeekTime {
+            weekday: weekday(d)?,
+            minute_of_day: m,
+        })),
+        _ => Ok(None),
+    }
+}
+
 fn bp(value: i64) -> Result<RateBp, ApiError> {
     u32::try_from(value)
         .map(RateBp)
@@ -124,7 +148,9 @@ fn period(query: Option<&str>) -> Result<(Option<String>, Date, Date), ApiError>
 async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>, ApiError> {
     let rows = sqlx::query(
         "SELECT id, schedule_type, week_days, daily_standard_minutes, \
-         daily_standard_before_rest_minutes, archived_at IS NOT NULL AS archived \
+         daily_standard_before_rest_minutes, rest_window_start_day, rest_window_start_minute, \
+         rest_window_end_day, rest_window_end_minute, weekly_counts_all_hours, \
+         ignore_night_day_standard, archived_at IS NOT NULL AS archived \
          FROM workplace ORDER BY id",
     )
     .fetch_all(&state.pool)
@@ -155,13 +181,27 @@ async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>
             WeekType::FiveDay
         };
         let mut wp = WorkplaceRules::new(id, schedule, week);
+        let start = week_time(
+            row.try_get("rest_window_start_day")?,
+            row.try_get("rest_window_start_minute")?,
+        )?;
+        let end = week_time(
+            row.try_get("rest_window_end_day")?,
+            row.try_get("rest_window_end_minute")?,
+        )?;
+        if let (Some(start), Some(end)) = (start, end) {
+            wp.rest_window = Some(RestWindow { start, end });
+        }
         let mut o = PayOverrides {
             daily_standard_minutes: row.try_get("daily_standard_minutes")?,
             daily_standard_before_rest_minutes: row
                 .try_get("daily_standard_before_rest_minutes")?,
+            weekly_counts_all_hours: row.try_get("weekly_counts_all_hours")?,
+            ignore_night_day_standard: row.try_get("ignore_night_day_standard")?,
             ..PayOverrides::default()
         };
         let mut tiers = Vec::new();
+        let mut rest_tiers = Vec::new();
         for (_, kind, after, percent) in rules.iter().filter(|r| r.0 == id) {
             match kind.as_str() {
                 "daily_overtime" => tiers.push(OvertimeTier {
@@ -169,6 +209,10 @@ async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>
                     rate_bp: bp(*percent)?,
                 }),
                 "weekly_overtime" => o.weekly_standard_minutes = *after,
+                "rest_overtime" => rest_tiers.push(OvertimeTier {
+                    after_overtime_minutes: after.unwrap_or(0),
+                    rate_bp: bp(*percent)?,
+                }),
                 "rest_day" => o.rest_day_rate_bp = Some(bp(*percent)?),
                 "night" => o.night_premium_bp = Some(bp(*percent)?),
                 _ => {} // holiday: not used by the engine yet.
@@ -176,6 +220,9 @@ async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>
         }
         if !tiers.is_empty() {
             o.overtime_tiers = Some(tiers);
+        }
+        if !rest_tiers.is_empty() {
+            o.rest_overtime_tiers = Some(rest_tiers);
         }
         wp.overrides = o;
         wp.rates = rates

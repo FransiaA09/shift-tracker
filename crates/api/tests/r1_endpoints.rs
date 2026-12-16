@@ -917,3 +917,94 @@ async fn totals_come_from_the_rules_engine() {
         assert_eq!(r.json()["error"], "invalid_query");
     }
 }
+
+/// Contract terms (owner decision 2026-12-16): rest window Friday 16:00 -> Sunday 04:00,
+/// rest overtime 175 % then 200 %, eight-hour Friday, every hour counts towards the week.
+#[tokio::test]
+async fn contract_terms_reach_the_engine() {
+    let app = App::start().await;
+    let mut body = wp_body();
+    body["rest_window"] =
+        json!({ "start_day": 5, "start_minute": 960, "end_day": 0, "end_minute": 240 });
+    body["daily_standard_before_rest_minutes"] = json!(480);
+    body["weekly_counts_all_hours"] = json!(true);
+    body["pay_rules"] = json!([
+        { "kind": "rest_overtime", "after_minutes": 0, "percent_bp": 17_500 },
+        { "kind": "rest_overtime", "after_minutes": 120, "percent_bp": 20_000 },
+    ]);
+    let r = app
+        .call("POST", "/api/workplaces", Some(body.clone()))
+        .await;
+    assert_eq!(r.status, 201, "{}", r.body);
+    let created = r.json();
+    let wp = created["id"].as_i64().unwrap();
+    assert_eq!(created["rest_window"]["start_day"], 5);
+    assert_eq!(created["rest_window"]["end_minute"], 240);
+    assert_eq!(created["daily_standard_before_rest_minutes"], 480);
+    assert_eq!(created["weekly_counts_all_hours"], true);
+    assert_eq!(created["ignore_night_day_standard"], false);
+    assert_eq!(created["pay_rules"].as_array().unwrap().len(), 2);
+
+    // PUT without the contract fields keeps them; a bad window or tier order is refused.
+    let r = app
+        .call("PUT", &format!("/api/workplaces/{wp}"), Some(wp_body()))
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let kept = r.json();
+    assert_eq!(kept["rest_window"], created["rest_window"]);
+    assert_eq!(kept["daily_standard_before_rest_minutes"], 480);
+    assert_eq!(kept["weekly_counts_all_hours"], true);
+    assert_eq!(kept["pay_rules"], created["pay_rules"]);
+    let mut bad = wp_body();
+    bad["rest_window"] =
+        json!({ "start_day": 5, "start_minute": 960, "end_day": 5, "end_minute": 960 });
+    let r = app
+        .call("PUT", &format!("/api/workplaces/{wp}"), Some(bad))
+        .await;
+    assert_eq!(r.status, 422);
+    assert_eq!(r.json()["error"], "invalid_rest_window");
+    let mut bad = wp_body();
+    bad["pay_rules"] =
+        json!([{ "kind": "rest_overtime", "after_minutes": 60, "percent_bp": 17_500 }]);
+    let r = app
+        .call("PUT", &format!("/api/workplaces/{wp}"), Some(bad))
+        .await;
+    assert_eq!(r.status, 422);
+    assert_eq!(r.json()["error"], "invalid_pay_rule");
+
+    let r = app
+        .call(
+            "POST",
+            &format!("/api/workplaces/{wp}/rates"),
+            Some(json!({ "effective_from": "2026-01-01", "hourly_rate_agorot": 6_000 })),
+        )
+        .await;
+    assert_eq!(r.status, 201);
+    // Friday 9 Jan 2026, 07:00-19:00 Asia/Jerusalem (UTC+2).
+    let r = app
+        .put_shift(
+            S1,
+            shift(wp, "2026-01-09T05:00:00Z", Some("2026-01-09T17:00:00Z")),
+        )
+        .await;
+    assert_eq!(r.status, 201, "{}", r.body);
+
+    let r = app
+        .call("GET", "/api/totals?from=2026-01-04&to=2026-01-10", None)
+        .await;
+    assert_eq!(r.status, 200, "{}", r.body);
+    let t = r.json();
+    let main = &t["workplaces"][0];
+    assert_eq!(main["workplace_id"], wp);
+    assert_eq!(main["worked_minutes"], 720);
+    assert_eq!(main["regular_minutes"], 480);
+    assert_eq!(
+        main["overtime_minutes"],
+        json!([
+            { "kind": "overtime", "rate_bp": 12_500, "minutes": 60 },
+            { "kind": "rest_day_overtime", "rate_bp": 17_500, "minutes": 60 },
+            { "kind": "rest_day_overtime", "rate_bp": 20_000, "minutes": 120 },
+        ])
+    );
+    assert_eq!(main["gross_agorot"], 90_000);
+}

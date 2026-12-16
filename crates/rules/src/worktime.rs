@@ -42,6 +42,11 @@
 //!    rest window is the whole local rest day, 00:00–24:00 (Inference; the
 //!    law's rest starts on Friday evening for most workers, so configure the
 //!    window per workplace for accuracy).
+//!    A workplace contract may instead give `rest_overtime_tiers` (for
+//!    example 175 % for the first 2 overtime hours, 200 % after), and
+//!    `weekly_counts_all_hours` (every worked minute counts towards the
+//!    weekly standard; past it, every minute is overtime, tiers restarting
+//!    each work day). See `tests/golden/hours/` cases `contract_*`.
 //! 9. **Night premium**: none by law (params note); a workplace may add one
 //!    in basis points on top of every night-window minute's rate.
 //! 10. **Holidays** are not handled yet (needs the holiday calendar, T2.5).
@@ -131,6 +136,18 @@ pub struct PayOverrides {
     /// Added to the rate of every minute in the night window (no premium
     /// when `None`: the law grants none).
     pub night_premium_bp: Option<RateBp>,
+    /// Contract: overtime tiers inside the weekly rest window (for example
+    /// 175 % then 200 %), indexed like `overtime_tiers` by the day's overtime
+    /// minute. `None`: `max(tier rate, rest rate)`, flagged as unverified.
+    pub rest_overtime_tiers: Option<Vec<OvertimeTier>>,
+    /// Contract: every worked minute of the week (overtime included) counts
+    /// towards the weekly standard, and once it is reached every further
+    /// minute is overtime, night days included. `false`: the law's model
+    /// (only regular minutes count; step 6 of the module docs).
+    pub weekly_counts_all_hours: bool,
+    /// Contract: the night work day standard (step 4) does not apply; a night
+    /// day uses the ordinary day standard.
+    pub ignore_night_day_standard: bool,
 }
 
 /// An hourly rate in force from a local date (table `rate_history`).
@@ -205,7 +222,10 @@ impl WorkplaceRules {
                 return Err(bad("standard minutes out of range"));
             }
         }
-        if let Some(tiers) = &o.overtime_tiers {
+        for tiers in [&o.overtime_tiers, &o.rest_overtime_tiers]
+            .into_iter()
+            .flatten()
+        {
             validate_tiers(tiers)
                 .map_err(|()| bad("overtime tiers must start at 0 and increase"))?;
         }
@@ -747,19 +767,25 @@ fn classify_day(
     let worked: i64 = pieces.iter().map(|p| p.len).sum();
     let night_minutes: i64 = pieces.iter().filter(|p| p.night).map(|p| p.len).sum();
     let night_work = night_minutes >= hours.night_min_minutes_in_window;
+    let o = &wp.overrides;
+    let night_rule = night_work && !o.ignore_night_day_standard;
 
     let mut standard = day_standard(hours, wp, date);
-    if night_work {
+    if night_rule {
         standard = standard.min(hours.night_day_minutes);
     }
-    let weekly = wp
-        .overrides
+    let weekly = o
         .weekly_standard_minutes
         .unwrap_or(hours.weekly_standard_minutes);
-    let quota = if night_work {
+    let counted = if o.weekly_counts_all_hours {
+        week.regular_minutes + week.overtime_minutes
+    } else {
+        week.regular_minutes
+    };
+    let quota = if night_rule && !o.weekly_counts_all_hours {
         standard
     } else {
-        standard.min((weekly - week.regular_minutes).max(0))
+        standard.min((weekly - counted).max(0))
     };
     week.regular_minutes += worked.min(quota);
     week.overtime_minutes += (worked - quota).max(0);
@@ -789,9 +815,10 @@ fn classify_day(
             .unwrap_or(&hours.overtime_tiers),
         rest: wp.overrides.rest_day_rate_bp.unwrap_or(hours.rest_rate_bp),
         night_premium: wp.overrides.night_premium_bp.unwrap_or_default(),
+        rest_tiers: wp.overrides.rest_overtime_tiers.as_deref(),
     };
     let chunks = split_day(pieces, quota, &rates).ok_or(RulesError::OutOfRange)?;
-    if chunks.iter().any(|c| c.kind == BucketKind::RestDayOvertime) {
+    if rates.rest_tiers.is_none() && chunks.iter().any(|c| c.kind == BucketKind::RestDayOvertime) {
         out.unverified.insert(REST_OVERTIME_PARAM.to_owned());
         out.warnings.push(Warning::RestDayOvertimeRateUnverified {
             workplace_id: wp.id,
@@ -815,6 +842,19 @@ struct DayRates<'a> {
     tiers: &'a [OvertimeTier],
     rest: RateBp,
     night_premium: RateBp,
+    rest_tiers: Option<&'a [OvertimeTier]>,
+}
+
+/// The tier in force at overtime minute `index` and how many minutes it
+/// still lasts. `None` if no tier starts at 0 (validated earlier).
+fn tier_at(tiers: &[OvertimeTier], index: i64) -> Option<(RateBp, i64)> {
+    let tier = tiers
+        .iter()
+        .rposition(|t| t.after_overtime_minutes <= index)?;
+    let run = tiers
+        .get(tier + 1)
+        .map_or(i64::MAX, |next| next.after_overtime_minutes - index);
+    Some((tiers[tier].rate_bp, run))
 }
 
 /// Walks the day's minutes in order: the first `quota` are regular, the rest
@@ -825,26 +865,28 @@ fn split_day(pieces: &[Piece], quota: i64, rates: &DayRates<'_>) -> Option<Vec<C
     for piece in pieces {
         let mut done = 0;
         while done < piece.len {
-            let (overtime, base, run) = if position < quota {
-                (false, BASE_RATE_BP, quota - position)
+            let (overtime, base, rest_base, run) = if position < quota {
+                (false, BASE_RATE_BP, None, quota - position)
             } else {
                 let index = position - quota;
-                let tier = rates
-                    .tiers
-                    .iter()
-                    .rposition(|t| t.after_overtime_minutes <= index)?;
-                let run = rates
-                    .tiers
-                    .get(tier + 1)
-                    .map_or(i64::MAX, |next| next.after_overtime_minutes - index);
-                (true, rates.tiers[tier].rate_bp, run)
+                let (base, run) = tier_at(rates.tiers, index)?;
+                match rates.rest_tiers {
+                    Some(rest_tiers) => {
+                        let (rest_rate, rest_run) = tier_at(rest_tiers, index)?;
+                        (true, base, Some(rest_rate), run.min(rest_run))
+                    }
+                    None => (true, base, None, run),
+                }
             };
             let minutes = run.min(piece.len - done);
             let (kind, mut rate) = match (piece.rest, overtime) {
                 (false, false) => (BucketKind::Regular, base),
                 (false, true) => (BucketKind::Overtime, base),
                 (true, false) => (BucketKind::RestDay, base.max(rates.rest)),
-                (true, true) => (BucketKind::RestDayOvertime, base.max(rates.rest)),
+                (true, true) => (
+                    BucketKind::RestDayOvertime,
+                    rest_base.unwrap_or_else(|| base.max(rates.rest)),
+                ),
             };
             if piece.night {
                 rate = RateBp(rate.0.checked_add(rates.night_premium.0)?);

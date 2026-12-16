@@ -38,3 +38,6 @@ Recorded 2026-12-16 by the conductor. Source: the owner's answers in `docs/plan.
 | At least three recent payslips, amounts only | Phase 3 (T3.5) | To supply |
 | Tunnel provider | G0 (ADR-0002) | Proposed in ADR-0002 for owner approval |
 | Recovery mailbox address | Only if email recovery is added later | Not needed (D6: phrase only). Never stored in the repository. |
+
+## D15 — Owner's workplace contract overrides the law's hours model (2026-12-16)
+Owner statement: weekday overtime after 8 h per shift, 2 h at 125 % then 150 %; weekend window Friday 16:00 to Sunday 04:00 at 150 %, overtime inside it 175 % for 2 h then 200 %; weekly limit 42 h counting every worked hour, past it every hour is overtime (tiers restart each day); a shift belongs to the week of its start date. Implemented as per-workplace contract terms (engine `PayOverrides`, API `rest_window`, `weekly_counts_all_hours`, pay rule `rest_overtime`); law defaults stay for other workplaces. Tests: `crates/rules/tests/contract_hours.rs`. Open: whether night shifts keep the law's 7 h standard (`ignore_night_day_standard`).

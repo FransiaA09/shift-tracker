@@ -7,6 +7,7 @@ import { t } from '../i18n';
 import { agorotToInput, formatAgorot, parseShekelsToAgorot } from '../lib/money';
 import { formatShortDate, jerusalemDate } from '../lib/time';
 import { useServices } from '../services';
+import { contractFieldsFrom, contractInput, ContractTermsSection, type ContractFields } from './ContractTerms';
 import { useWorkplaces } from './ClockScreen';
 
 const DEFAULT_COLOUR = '#1f6fb2';
@@ -217,11 +218,13 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
     healthEnabled: initial?.health_enabled ?? true,
     rate: '',
   }));
+  const [contract, setContract] = useState<ContractFields>(() => contractFieldsFrom(initial));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const patch = (p: Partial<FormFields>): void => {
     setF((prev) => ({ ...prev, ...p }));
   };
+  const weekDays = f.scheduleType === 'day_five_day' ? 5 : f.weekDays;
 
   const submit = async (event: SyntheticEvent): Promise<void> => {
     event.preventDefault();
@@ -236,17 +239,23 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
       setError(t('workplaces.error_number'));
       return;
     }
+    const terms = contractInput(contract, initial?.pay_rules ?? [], weekDays === 6);
+    if (!terms.ok) {
+      setError(terms.error === 'number' ? t('workplaces.error_number') : t('workplaces.contract.error_incomplete'));
+      return;
+    }
     const input: WorkplaceInput = {
       name: f.name.trim(),
       colour: f.colour,
       schedule_type: f.scheduleType,
-      week_days: f.scheduleType === 'day_five_day' ? 5 : f.weekDays,
+      week_days: weekDays,
       start_date: f.startDate,
       daily_standard_minutes: hours === null ? null : Math.round(hours * 60),
       travel_enabled: f.travelEnabled,
       travel_monthly_agorot: f.travelEnabled ? travel : 0,
       ni_enabled: f.niEnabled,
       health_enabled: f.healthEnabled,
+      ...terms.value,
     };
     setBusy(true);
     try {
@@ -365,6 +374,14 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
           {t('workplaces.daily_standard_hint')}
         </p>
       </div>
+      <ContractTermsSection
+        idPrefix={uid}
+        fields={contract}
+        sixDayWeek={weekDays === 6}
+        onChange={(p) => {
+          setContract((prev) => ({ ...prev, ...p }));
+        }}
+      />
       {initial === undefined && (
         <div className="field">
           <label htmlFor={id('rate')}>{t('workplaces.initial_rate')}</label>

@@ -106,4 +106,92 @@ describe('workplaces screen', () => {
     fireEvent.click(screen.getByRole('button', { name: t('workplaces.add') }));
     expect(await run()).toEqual([]);
   });
+  it("saves the owner's contract terms as basis points and minutes", async () => {
+    const server = createFakeServer();
+    await renderApp(server);
+    fireEvent.click(await screen.findByRole('button', { name: t('workplaces.add') }));
+    fireEvent.change(screen.getByLabelText(t('workplaces.name')), { target: { value: 'Guard Co' } });
+    fireEvent.change(screen.getByLabelText(t('workplaces.start_date')), { target: { value: '2026-01-01' } });
+    const set = (label: string, value: string): void => {
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    };
+    set(t('workplaces.contract.rest_start_day'), '5');
+    set(t('workplaces.contract.rest_start_time'), '16:00');
+    set(t('workplaces.contract.rest_end_day'), '0');
+    set(t('workplaces.contract.rest_end_time'), '04:00');
+    set(t('workplaces.contract.ot_first'), '125');
+    set(t('workplaces.contract.tier_split'), '2');
+    set(t('workplaces.contract.ot_second'), '150');
+    set(t('workplaces.contract.rest_rate'), '150');
+    set(t('workplaces.contract.rest_ot_first'), '175');
+    set(t('workplaces.contract.rest_ot_second'), '200');
+    set(t('workplaces.contract.weekly_limit'), '42');
+    fireEvent.click(screen.getByLabelText(t('workplaces.contract.weekly_counts_all_hours')));
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    await screen.findByRole('heading', { name: 'Guard Co' });
+
+    const created = server.state.calls.find((c) => c.method === 'POST' && c.path === '/api/workplaces');
+    expect(created?.body).toMatchObject({
+      rest_window: { start_day: 5, start_minute: 960, end_day: 0, end_minute: 240 },
+      weekly_counts_all_hours: true,
+      ignore_night_day_standard: false,
+      pay_rules: [
+        { kind: 'daily_overtime', after_minutes: 0, percent_bp: 12_500 },
+        { kind: 'daily_overtime', after_minutes: 120, percent_bp: 15_000 },
+        { kind: 'weekly_overtime', after_minutes: 2520, percent_bp: 0 },
+        { kind: 'rest_day', after_minutes: null, percent_bp: 15_000 },
+        { kind: 'rest_overtime', after_minutes: 0, percent_bp: 17_500 },
+        { kind: 'rest_overtime', after_minutes: 120, percent_bp: 20_000 },
+      ],
+    });
+  });
+
+  it('editing keeps contract terms and rules the form does not manage', async () => {
+    const server = createFakeServer();
+    const rules = [
+      { kind: 'night' as const, after_minutes: null, percent_bp: 2000 },
+      { kind: 'daily_overtime' as const, after_minutes: 0, percent_bp: 12_500 },
+      { kind: 'daily_overtime' as const, after_minutes: 120, percent_bp: 15_000 },
+      { kind: 'weekly_overtime' as const, after_minutes: 2520, percent_bp: 0 },
+      { kind: 'rest_overtime' as const, after_minutes: 0, percent_bp: 17_500 },
+    ];
+    server.state.workplaces.push(
+      workplaceFixture({
+        daily_standard_before_rest_minutes: 516,
+        rest_window: { start_day: 5, start_minute: 960, end_day: 0, end_minute: 240 },
+        weekly_counts_all_hours: true,
+        ignore_night_day_standard: true,
+        pay_rules: rules,
+      }),
+    );
+    await renderApp(server);
+    fireEvent.click(await screen.findByRole('button', { name: t('common.edit') }));
+    expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.before_rest')).value).toBe('8.6');
+    expect(screen.getByLabelText<HTMLSelectElement>(t('workplaces.contract.rest_start_day')).value).toBe('5');
+    expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.rest_end_time')).value).toBe('04:00');
+    expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.ot_second')).value).toBe('150');
+    expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.weekly_limit')).value).toBe('42');
+    expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.ignore_night_day_standard')).checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    await screen.findByRole('heading', { name: 'Alpha' });
+    const put = server.state.calls.find((c) => c.method === 'PUT');
+    expect(put?.body).toMatchObject({
+      daily_standard_before_rest_minutes: 516,
+      rest_window: { start_day: 5, start_minute: 960, end_day: 0, end_minute: 240 },
+      weekly_counts_all_hours: true,
+      ignore_night_day_standard: true,
+      pay_rules: rules,
+    });
+  });
+
+  it('rejects an incomplete rest window', async () => {
+    const server = createFakeServer();
+    await renderApp(server);
+    fireEvent.click(await screen.findByRole('button', { name: t('workplaces.add') }));
+    fireEvent.change(screen.getByLabelText(t('workplaces.name')), { target: { value: 'X' } });
+    fireEvent.change(screen.getByLabelText(t('workplaces.contract.rest_start_day')), { target: { value: '5' } });
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    expect(await screen.findByText(t('workplaces.contract.error_incomplete'))).toBeTruthy();
+    expect(server.state.calls.some((c) => c.method === 'POST' && c.path === '/api/workplaces')).toBe(false);
+  });
 });

@@ -17,6 +17,12 @@ export interface Workplace {
   readonly week_days: 5 | 6;
   readonly start_date: string;
   readonly daily_standard_minutes: number | null;
+  /** Six-day week: the day before the rest day (null = law). */
+  readonly daily_standard_before_rest_minutes: number | null;
+  /** Weekly rest window, local time; null = the whole Saturday. */
+  readonly rest_window: RestWindow | null;
+  readonly weekly_counts_all_hours: boolean;
+  readonly ignore_night_day_standard: boolean;
   readonly travel_enabled: boolean;
   readonly travel_monthly_agorot: number;
   readonly ni_enabled: boolean;
@@ -25,9 +31,32 @@ export interface Workplace {
   readonly current_rate_agorot: number | null;
   /** Computed by the server from the parameter file; never derived in the browser. */
   readonly below_minimum_wage?: boolean;
+  readonly pay_rules: readonly PayRule[];
 }
 
-export type WorkplaceInput = Omit<Workplace, 'id' | 'archived' | 'current_rate_agorot' | 'below_minimum_wage'>;
+/** Days 0 = Sunday … 6 = Saturday; minutes 0..1439; end exclusive; may wrap past Saturday. */
+export interface RestWindow {
+  readonly start_day: number;
+  readonly start_minute: number;
+  readonly end_day: number;
+  readonly end_minute: number;
+}
+
+export type PayRuleKind = 'daily_overtime' | 'weekly_overtime' | 'rest_day' | 'rest_overtime' | 'night' | 'holiday';
+
+/** Contract override of a legal rate; kinds not listed use the law's defaults. */
+export interface PayRule {
+  readonly kind: PayRuleKind;
+  /** Overtime kinds only: where the tier starts (daily/rest) or the weekly standard; null otherwise. */
+  readonly after_minutes: number | null;
+  readonly percent_bp: number;
+}
+
+type ContractTermKeys = 'daily_standard_before_rest_minutes' | 'rest_window' | 'weekly_counts_all_hours' | 'ignore_night_day_standard' | 'pay_rules';
+
+/** POST/PUT body: contract terms are optional (absent on PUT = keep; pay_rules present = replace all). */
+export type WorkplaceInput = Omit<Workplace, 'id' | 'archived' | 'current_rate_agorot' | 'below_minimum_wage' | ContractTermKeys> &
+  Partial<Pick<Workplace, ContractTermKeys>>;
 
 export interface Rate {
   readonly effective_from: string;
