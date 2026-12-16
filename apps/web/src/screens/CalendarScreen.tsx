@@ -1,0 +1,231 @@
+import { useCallback, useState } from 'react';
+import type { Holiday, Shift, Workplace } from '../api/types';
+import { Screen } from '../components/Screen';
+import { errorMessage } from '../errors';
+import { useAsync } from '../hooks/useAsync';
+import { t } from '../i18n';
+import { defaultWorkplaceId } from '../lib/prefs';
+import { formatDuration, formatLongDate, hebrewDate, jerusalemDate, jerusalemTime, minutesBetween, monthGrid, monthOf, weekdayNames } from '../lib/time';
+import { overlayPending } from '../offline/outbox';
+import { useOutbox, useServices } from '../services';
+import { useWorkplaces } from './ClockScreen';
+import { ShiftForm } from './ShiftForm';
+import { MonthNav } from './TotalsScreen';
+
+interface MonthData {
+  readonly shifts: Shift[];
+  readonly holidays: Holiday[];
+  /** Holidays could not be loaded (the calendar still works without them). */
+  readonly holidaysFailed: boolean;
+}
+
+type Editing = { readonly kind: 'add' } | { readonly kind: 'edit'; readonly shift: Shift } | null;
+
+/** Month calendar (T2.5): Sunday-first, workplace colours, holidays, Hebrew date (D9); tap a day to add, edit or delete. */
+export function CalendarScreen() {
+  const { api, now, outbox } = useServices();
+  useOutbox(); // re-render when queued changes come and go
+  const today = jerusalemDate(new Date(now()));
+  const [month, setMonth] = useState(monthOf(today));
+  const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Editing>(null);
+  const workplaces = useWorkplaces();
+  const grid = monthGrid(month);
+
+  const loader = useCallback(async (): Promise<MonthData> => {
+    const days = monthGrid(month);
+    const first = days[0] ?? `${month}-01`;
+    const last = days[days.length - 1] ?? `${month}-28`;
+    const years = [...new Set([first.slice(0, 4), last.slice(0, 4)])].map(Number);
+    const [shifts, holidays] = await Promise.all([
+      api.listShifts(first, last),
+      Promise.all(years.map((y) => api.holidays(y))).then(
+        (lists) => ({ list: lists.flat(), failed: false }),
+        () => ({ list: [] as Holiday[], failed: true }),
+      ),
+    ]);
+    return { shifts, holidays: holidays.list, holidaysFailed: holidays.failed };
+  }, [api, month]);
+  const data = useAsync(loader, month);
+
+  const wpList = workplaces.status === 'ok' ? workplaces.data.list : [];
+  const serverShifts = data.status === 'ok' ? data.data.shifts : [];
+  const shifts = overlayPending(serverShifts, outbox.pendingOps());
+  const holidays = data.status === 'ok' ? data.data.holidays : [];
+
+  const shiftsOn = (date: string): Shift[] => shifts.filter((s) => jerusalemDate(new Date(s.start_utc)) === date);
+  const holidayOn = (date: string): Holiday | undefined => holidays.find((h) => h.date === date);
+  const names = weekdayNames();
+
+  return (
+    <Screen id="calendar" title={t('screens.calendar.title')}>
+      <MonthNav
+        month={month}
+        onChange={(m) => {
+          setMonth(m);
+          setSelected(null);
+          setEditing(null);
+        }}
+      />
+      {data.status === 'loading' && <p role="status">{t('common.loading')}</p>}
+      {data.status === 'error' && <p role="alert">{errorMessage(data.error)}</p>}
+      {data.status === 'ok' && data.data.holidaysFailed && <p className="hint">{t('calendar.holidays_unavailable')}</p>}
+
+      <div className="calendar">
+        <div className="calendar-weekdays" aria-hidden="true">
+          {names.map((n) => (
+            <span key={n.long} className="calendar-weekday">
+              {n.narrow}
+            </span>
+          ))}
+        </div>
+        <ol className="calendar-grid">
+          {grid.map((date) => {
+            const dayShifts = shiftsOn(date);
+            const holiday = holidayOn(date);
+            const outside = monthOf(date) !== month;
+            const label = [
+              formatLongDate(date),
+              hebrewDate(date),
+              holiday?.name_he,
+              dayShifts.length > 0 ? t('calendar.shift_count', { count: dayShifts.length }) : undefined,
+            ]
+              .filter((part) => part !== undefined)
+              .join(', ');
+            return (
+              <li key={date} className="calendar-cell">
+                <button
+                  type="button"
+                  className={`calendar-day${outside ? ' calendar-day-outside' : ''}${holiday === undefined ? '' : ' calendar-day-holiday'}${date === today ? ' calendar-day-today' : ''}`}
+                  aria-label={label}
+                  aria-pressed={selected === date}
+                  aria-current={date === today ? 'date' : undefined}
+                  onClick={() => {
+                    setSelected(date);
+                    setEditing(null);
+                  }}
+                >
+                  <span className="calendar-day-number">
+                    <bdi>{Number(date.slice(8))}</bdi>
+                  </span>
+                  <span className="calendar-hebrew">{hebrewDate(date)}</span>
+                  {holiday !== undefined && <span className="calendar-holiday">{holiday.name_he}</span>}
+                  <span className="calendar-chips">
+                    {dayShifts.map((s) => (
+                      <span key={s.id} className="chip-bar" style={{ backgroundColor: colourOf(wpList, s.workplace_id) }} />
+                    ))}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      {selected !== null && (
+        <DayPanel
+          date={selected}
+          holiday={holidayOn(selected)}
+          shifts={shiftsOn(selected)}
+          workplaces={wpList}
+          editing={editing}
+          setEditing={setEditing}
+          onChanged={() => {
+            setEditing(null);
+            data.reload();
+          }}
+        />
+      )}
+    </Screen>
+  );
+}
+
+function colourOf(workplaces: readonly Workplace[], id: string): string {
+  return workplaces.find((w) => w.id === id)?.colour ?? 'currentColor';
+}
+
+function DayPanel({
+  date,
+  holiday,
+  shifts,
+  workplaces,
+  editing,
+  setEditing,
+  onChanged,
+}: {
+  readonly date: string;
+  readonly holiday: Holiday | undefined;
+  readonly shifts: readonly Shift[];
+  readonly workplaces: readonly Workplace[];
+  readonly editing: Editing;
+  readonly setEditing: (editing: Editing) => void;
+  readonly onChanged: () => void;
+}) {
+  return (
+    <section className="card day-panel" aria-labelledby="day-panel-title">
+      <h2 id="day-panel-title" className="card-title">
+        {formatLongDate(date)}
+      </h2>
+      <p className="hint">
+        {hebrewDate(date)}
+        {holiday !== undefined && ` · ${holiday.name_he}`}
+      </p>
+      {shifts.length === 0 && <p>{t('calendar.no_shifts')}</p>}
+      <ul className="plain-list shift-list">
+        {shifts.map((s) => {
+          const w = workplaces.find((x) => x.id === s.workplace_id);
+          const range = `${jerusalemTime(new Date(s.start_utc))}–${s.end_utc === null ? t('calendar.running') : jerusalemTime(new Date(s.end_utc))}`;
+          const minutes = s.end_utc === null ? null : minutesBetween(new Date(s.start_utc), new Date(s.end_utc)) - s.break_minutes;
+          return (
+            <li key={s.id} className="shift-item">
+              <span className="chip-dot" style={{ backgroundColor: w?.colour ?? 'currentColor' }} />
+              <span className="shift-item-text">
+                {w?.name ?? t('totals.unknown_workplace')} <bdi>{range}</bdi>
+                {minutes !== null && (
+                  <>
+                    {' '}
+                    (<bdi>{formatDuration(minutes)}</bdi>)
+                  </>
+                )}
+              </span>
+              <button
+                type="button"
+                className="button button-secondary"
+                aria-label={t('calendar.edit_shift', { range })}
+                onClick={() => {
+                  setEditing({ kind: 'edit', shift: s });
+                }}
+              >
+                {t('common.edit')}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {editing === null && (
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={() => {
+            setEditing({ kind: 'add' });
+          }}
+        >
+          {t('calendar.add_shift')}
+        </button>
+      )}
+      {editing !== null && (
+        <ShiftForm
+          key={editing.kind === 'edit' ? editing.shift.id : `add-${date}`}
+          workplaces={workplaces}
+          {...(editing.kind === 'edit' ? { initial: editing.shift } : {})}
+          defaultDate={date}
+          defaultWorkplaceId={defaultWorkplaceId(workplaces)}
+          onDone={onChanged}
+          onCancel={() => {
+            setEditing(null);
+          }}
+        />
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,65 @@
+# Cargo workspace root. Owner: qa-devops (T1.1). Cargo.lock is committed; builds use --locked.
+[workspace]
+resolver = "3"
+members = ["crates/rules", "crates/api"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.100"
+# Private application: never published. No licence field on purpose; deny.toml
+# ignores unpublished workspace crates in the licence check ([licenses.private]).
+publish = false
+
+# Member crates opt in with:
+#
+#   [package]
+#   edition.workspace = true
+#   rust-version.workspace = true
+#   publish.workspace = true
+#
+#   [lints]
+#   workspace = true
+#
+# `lints.workspace = true` cannot be combined with extra per-crate lint keys in
+# Cargo.toml. crates/rules should therefore add, at the top of src/lib.rs:
+#
+#   #![deny(clippy::float_arithmetic)]
+#
+# so that money (integer agorot) and durations (integer minutes) can never be
+# computed with floats. crates/api may do the same.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+# CI runs clippy with -D warnings, so every pedantic warning fails the build.
+pedantic = { level = "warn", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+
+# Shared pins, so every member resolves the same version by construction.
+# Only crates already vetted per rule 6 go here (vetting: docs/requests/deps-rules-engineer.md,
+# to be merged into docs/DEPS.md). Members use `serde = { workspace = true }` and may add
+# features (e.g. `features = ["rc"]`); features are additive.
+# Added at the conductor's request (T1.1, 2026-12-16).
+[workspace.dependencies]
+serde = { version = "=1.0.230", default-features = false, features = ["std", "derive"] }
+# >= 1.0.157 required: RUSTSEC-2026-0649, RUSTSEC-2026-0650, RUSTSEC-2026-0659.
+serde_json = { version = "=1.0.157", default-features = false, features = ["std"] }
+
+[profile.release]
+# Integer overflow must panic, never wrap, in money and minute arithmetic.
+overflow-checks = true
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+debug = false
+incremental = false
+# panic stays "unwind" so the API can turn a handler panic into a 500
+# instead of killing the process.
+
+[profile.dev]
+overflow-checks = true
+
+[profile.test]
+overflow-checks = true

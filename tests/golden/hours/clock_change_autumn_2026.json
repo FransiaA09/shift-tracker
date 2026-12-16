@@ -1,0 +1,31 @@
+{
+  "description": "Israel summer time ends Sun 25 Oct 2026 at 02:00 (clocks fall back to 01:00). A Saturday-night 22:00-06:00 shift lasts 9 real hours; its first 2 hours fall on the rest day.",
+  "working": [
+    "Sat 24 Oct 22:00 +03:00 = 19:00 UTC; Sun 25 Oct 06:00 +02:00 = 04:00 UTC -> 540 min.",
+    "All minutes in the local night window -> night day. Saturday is not the day before rest -> six-day regular 480, night cap 420.",
+    "Default rest window = all of Saturday local: 22:00-24:00 = 120 rest minutes, then 420 minutes on Sunday.",
+    "First 420 minutes regular: 120 rest-day @150% + 300 regular @100%; last 120 minutes OT tier 1 @125% (Sunday, not rest).",
+    "Gross = 120x150 + 300x100 + 120x125 = 18000 + 30000 + 15000 = 63000."
+  ],
+  "time_zone": "Asia/Jerusalem",
+  "from": "2026-10-01",
+  "to": "2026-10-31",
+  "workplaces": [
+    { "id": 4, "schedule_type": "shift_based", "week_type": "six_day",
+      "rates": [ { "from": "2025-01-01", "hourly_ils": "60" } ] }
+  ],
+  "shifts": [
+    { "workplace_id": 4, "start": "2026-10-24T22:00:00+03:00", "end": "2026-10-25T06:00:00+02:00", "break_minutes": 0 }
+  ],
+  "expected": {
+    "workplaces": [
+      { "workplace_id": 4, "worked_minutes": 540, "regular_minutes": 300, "gross_agorot": 63000,
+        "buckets": [
+          { "kind": "regular", "rate_bp": 10000, "minutes": 300 },
+          { "kind": "overtime", "rate_bp": 12500, "minutes": 120 },
+          { "kind": "rest_day", "rate_bp": 15000, "minutes": 120 }
+        ] }
+    ],
+    "combined": { "worked_minutes": 540, "gross_agorot": 63000 }
+  }
+}

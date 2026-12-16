@@ -1,0 +1,70 @@
+# cargo-deny policy (rule 6). Owner: qa-devops. Checked in CI with `cargo deny check`.
+# Written for cargo-deny 0.22.3. Docs: https://embarkstudios.github.io/cargo-deny/
+
+[graph]
+# Empty = all targets; stricter than limiting to the deploy target.
+targets = []
+all-features = true
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+[advisories]
+# Vulnerability advisories always fail in config version 2.
+# Yanked versions fail too; unmaintained and unsound crates fail anywhere in the tree.
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+# Every ignore needs { id = "...", reason = "..." } and a request file in docs/requests/.
+ignore = []
+
+[licenses]
+# Permissive licences only. No GPL / LGPL / AGPL / SSPL: ADR-0001 notes that
+# @hebcal/core is GPL-2.0-or-later; the same policy applies to Rust crates.
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "Zlib",
+    "CC0-1.0",
+    "MPL-2.0",
+]
+confidence-threshold = 0.93
+# Per-crate exceptions need { allow = [...], crate = "name" } plus a reason in docs/DEPS.md.
+exceptions = []
+
+[licenses.private]
+# Workspace crates are publish = false and carry no licence field.
+ignore = true
+registries = []
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Path dependencies between private workspace members (e.g. shift-api -> shift-rules)
+# are not wildcards from a supply-chain point of view.
+allow-wildcard-paths = true
+highlight = "all"
+workspace-default-features = "allow"
+external-default-features = "allow"
+allow = []
+deny = []
+skip = []
+skip-tree = []
+
+[sources]
+# crates.io only; no other registry and no git dependencies.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+[sources.allow-org]
+github = []
+gitlab = []
+bitbucket = []

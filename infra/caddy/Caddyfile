@@ -1,0 +1,58 @@
+# Local staging front server (D11). Owner: qa-devops.
+# One origin, one port: static web app from /srv, /api/* proxied to the api container.
+# It plays Vercel's part locally: it sets the origin-secret header (ADR-0002, item 2), replacing
+# any value a client sent, and sets x-real-ip. Production does not use this file (Vercel serves
+# the web app there).
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		trusted_proxies static private_ranges
+	}
+	log {
+		output stdout
+		format json
+		level INFO
+	}
+}
+
+:8080 {
+	encode zstd gzip
+
+	# Same policy as the <meta> CSP in apps/web/index.html, plus what only a header can do.
+	header {
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		-Server
+	}
+
+	handle /api/* {
+		header Cache-Control "no-store"
+		reverse_proxy api:8080 {
+			header_up x-origin-secret {$SHIFT_API_ORIGIN_SECRET}
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Any other /api path (e.g. "/api" without the slash) never reaches the static fallback.
+	handle /api {
+		respond 404
+	}
+
+	handle {
+		root * /srv
+		@immutable path /assets/*
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+		@revalidate path /sw.js /index.html /manifest.webmanifest /
+		header @revalidate Cache-Control "no-cache"
+		# Single-page app: unknown paths get the shell.
+		try_files {path} /index.html
+		file_server
+	}
+}

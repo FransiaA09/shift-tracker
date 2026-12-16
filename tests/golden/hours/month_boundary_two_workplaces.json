@@ -1,0 +1,44 @@
+{
+  "description": "April 2026 totals: the week of 29 Mar - 4 Apr crosses the month start (weekly overtime uses the March days), plus a second workplace (combined view, D5).",
+  "working": [
+    "Workplace 1, six-day, 60 ILS/h (100 agorot/min). Sun 29 Mar - Thu 2 Apr 08:00-17:00 = 540 min each, no break: 480 regular + 60 OT @125% each.",
+    "Week regular after Thu = 2400. Fri 3 Apr 08:00-15:00 = 420 min, quota 120 -> 120 regular, 120 @125%, 180 @150%.",
+    "April only (1-3 Apr): worked 540+540+420 = 1500; regular 480+480+120 = 1080; OT125 60+60+120 = 240; OT150 180.",
+    "Gross = 1080x100 + 240x125 + 180x150 = 108000 + 30000 + 27000 = 165000.",
+    "Workplace 2, day_five_day, 50 ILS/h. Sun 5 Apr 09:00-17:00 = 480 min < 516 -> regular; 480 x 5000 / 60 = 40000.",
+    "Combined: 1980 min, 205000 agorot."
+  ],
+  "time_zone": "Asia/Jerusalem",
+  "from": "2026-04-01",
+  "to": "2026-04-30",
+  "workplaces": [
+    { "id": 1, "schedule_type": "shift_based", "week_type": "six_day",
+      "rates": [ { "from": "2025-01-01", "hourly_ils": "60" } ] },
+    { "id": 2, "schedule_type": "day_five_day", "week_type": "five_day",
+      "rates": [ { "from": "2025-01-01", "hourly_ils": "50" } ] }
+  ],
+  "shifts": [
+    { "workplace_id": 1, "start": "2026-03-29T08:00:00+03:00", "end": "2026-03-29T17:00:00+03:00", "break_minutes": 0 },
+    { "workplace_id": 1, "start": "2026-03-30T08:00:00+03:00", "end": "2026-03-30T17:00:00+03:00", "break_minutes": 0 },
+    { "workplace_id": 1, "start": "2026-03-31T08:00:00+03:00", "end": "2026-03-31T17:00:00+03:00", "break_minutes": 0 },
+    { "workplace_id": 1, "start": "2026-04-01T08:00:00+03:00", "end": "2026-04-01T17:00:00+03:00", "break_minutes": 0 },
+    { "workplace_id": 1, "start": "2026-04-02T08:00:00+03:00", "end": "2026-04-02T17:00:00+03:00", "break_minutes": 0 },
+    { "workplace_id": 1, "start": "2026-04-03T08:00:00+03:00", "end": "2026-04-03T15:00:00+03:00", "break_minutes": 0 },
+    { "workplace_id": 2, "start": "2026-04-05T09:00:00+03:00", "end": "2026-04-05T17:00:00+03:00", "break_minutes": 0 }
+  ],
+  "expected": {
+    "workplaces": [
+      { "workplace_id": 1, "worked_minutes": 1500, "regular_minutes": 1080, "gross_agorot": 165000,
+        "buckets": [
+          { "kind": "regular", "rate_bp": 10000, "minutes": 1080 },
+          { "kind": "overtime", "rate_bp": 12500, "minutes": 240 },
+          { "kind": "overtime", "rate_bp": 15000, "minutes": 180 }
+        ],
+        "weeks": [ { "week_start": "2026-03-29", "worked_minutes": 1500, "gross_agorot": 165000 } ] },
+      { "workplace_id": 2, "worked_minutes": 480, "regular_minutes": 480, "gross_agorot": 40000,
+        "buckets": [ { "kind": "regular", "rate_bp": 10000, "minutes": 480 } ],
+        "weeks": [ { "week_start": "2026-04-05", "worked_minutes": 480, "gross_agorot": 40000 } ] }
+    ],
+    "combined": { "worked_minutes": 1980, "gross_agorot": 205000 }
+  }
+}

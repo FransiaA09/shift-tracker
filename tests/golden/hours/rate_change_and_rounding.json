@@ -1,0 +1,31 @@
+{
+  "description": "A rate change on Wednesday, a per-shift +10% adjustment, and per-day half-up rounding.",
+  "working": [
+    "Six-day week. Rate 45.50 ILS/h (4550 agorot) to Tue, 47.25 (4725) from Wed 7 Jan 2026.",
+    "Tue 6 Jan 08:00-16:07 = 487 min: 480 regular + 7 OT @125%.",
+    "  (480x4550x10000 + 7x4550x12500) x 10000 / 6e9 = 22,238,125,000 / 600,000 = 37063.54 -> 37064.",
+    "Wed 7 Jan 08:00-15:00 = 420 min, adjustment +1000 bp: 420x4725x10000x11000 / 6e9 = 36382.5 -> 36383 (half up).",
+    "Total 37064 + 36383 = 73447."
+  ],
+  "time_zone": "Asia/Jerusalem",
+  "from": "2026-01-01",
+  "to": "2026-01-31",
+  "workplaces": [
+    { "id": 5, "schedule_type": "shift_based", "week_type": "six_day",
+      "rates": [ { "from": "2026-01-07", "hourly_ils": "47.25" }, { "from": "2025-06-01", "hourly_ils": "45.50" } ] }
+  ],
+  "shifts": [
+    { "workplace_id": 5, "start": "2026-01-06T08:00:00+02:00", "end": "2026-01-06T16:07:00+02:00", "break_minutes": 0 },
+    { "workplace_id": 5, "start": "2026-01-07T08:00:00+02:00", "end": "2026-01-07T15:00:00+02:00", "break_minutes": 0, "pay_adjustment_bp": 1000 }
+  ],
+  "expected": {
+    "workplaces": [
+      { "workplace_id": 5, "worked_minutes": 907, "regular_minutes": 900, "gross_agorot": 73447,
+        "buckets": [
+          { "kind": "regular", "rate_bp": 10000, "minutes": 900 },
+          { "kind": "overtime", "rate_bp": 12500, "minutes": 7 }
+        ] }
+    ],
+    "combined": { "worked_minutes": 907, "gross_agorot": 73447 }
+  }
+}

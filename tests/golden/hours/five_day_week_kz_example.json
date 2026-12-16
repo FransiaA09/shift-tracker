@@ -1,0 +1,35 @@
+{
+  "description": "Kol Zchut example: a Friday after a 42-hour Sun-Thu week gives 2 h at 125% and 2 h at 150%.",
+  "working": [
+    "Rate 60 ILS/h = 100 agorot/min.",
+    "Sun-Thu 08:00-16:24 = 504 min each (8.4 h), under the five-day regular standard 516: all regular, week total 2520.",
+    "Friday 08:00-12:00 = 240 min; weekly remaining 0 -> quota 0 -> 120 @125%, 120 @150%.",
+    "Gross = 2520x100 + 120x125 + 120x150 = 252000 + 15000 + 18000 = 285000."
+  ],
+  "time_zone": "Asia/Jerusalem",
+  "from": "2026-01-04",
+  "to": "2026-01-10",
+  "workplaces": [
+    { "id": 7, "schedule_type": "day_five_day", "week_type": "five_day",
+      "rates": [ { "from": "2025-01-01", "hourly_ils": "60" } ] }
+  ],
+  "shifts": [
+    { "workplace_id": 7, "start": "2026-01-04T08:00:00+02:00", "end": "2026-01-04T16:24:00+02:00", "break_minutes": 0 },
+    { "workplace_id": 7, "start": "2026-01-05T08:00:00+02:00", "end": "2026-01-05T16:24:00+02:00", "break_minutes": 0 },
+    { "workplace_id": 7, "start": "2026-01-06T08:00:00+02:00", "end": "2026-01-06T16:24:00+02:00", "break_minutes": 0 },
+    { "workplace_id": 7, "start": "2026-01-07T08:00:00+02:00", "end": "2026-01-07T16:24:00+02:00", "break_minutes": 0 },
+    { "workplace_id": 7, "start": "2026-01-08T08:00:00+02:00", "end": "2026-01-08T16:24:00+02:00", "break_minutes": 0 },
+    { "workplace_id": 7, "start": "2026-01-09T08:00:00+02:00", "end": "2026-01-09T12:00:00+02:00", "break_minutes": 0 }
+  ],
+  "expected": {
+    "workplaces": [
+      { "workplace_id": 7, "worked_minutes": 2760, "regular_minutes": 2520, "gross_agorot": 285000,
+        "buckets": [
+          { "kind": "regular", "rate_bp": 10000, "minutes": 2520 },
+          { "kind": "overtime", "rate_bp": 12500, "minutes": 120 },
+          { "kind": "overtime", "rate_bp": 15000, "minutes": 120 }
+        ] }
+    ],
+    "combined": { "worked_minutes": 2760, "gross_agorot": 285000 }
+  }
+}

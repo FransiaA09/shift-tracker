@@ -1,0 +1,1602 @@
+{
+  "meta": {
+    "year": 2026,
+    "version": "2026.2",
+    "changelog": [
+      "2026.1 (2026-12-16): initial verification (T0.3).",
+      "2026.2 (2026-12-16): owner decisions applied - C1-C8 resolved, six-day default day standard, travel tax default, shift-work credit off by default, leave conversion rule added, new open conflict C9."
+    ],
+    "generated_at": "2026-12-16",
+    "generated_by": "rules-engineer, task T0.3",
+    "format_note": "Every parameter is an array of entries ordered by effective_from; a mid-year change is a later entry, never an overwrite. Money in shekels as decimal strings (the engine converts to integer agorot on load); rates as integer basis points (rate_bp); durations as integer minutes. Statuses: verified | secondary_only | to_verify | conflict. Output computed from these values is an ESTIMATE (הערכה), never tax advice.",
+    "verification_report": "crates/rules/params/VERIFICATION-2026.md",
+    "research_stopped": "Research was stopped on the owner's instruction (relayed by the conductor) on 2026-12-16. Items not confirmed by then stay secondary_only or to_verify."
+  },
+  "parameters": {
+    "income_tax": {
+      "brackets_monthly": [
+        {
+          "value": [
+            {
+              "up_to_ils": "7010",
+              "rate_bp": 1000
+            },
+            {
+              "up_to_ils": "10060",
+              "rate_bp": 1400
+            },
+            {
+              "up_to_ils": "19000",
+              "rate_bp": 2000
+            },
+            {
+              "up_to_ils": "25100",
+              "rate_bp": 3100
+            },
+            {
+              "up_to_ils": "46690",
+              "rate_bp": 3500
+            },
+            {
+              "up_to_ils": null,
+              "rate_bp": 4700
+            }
+          ],
+          "unit": "ILS_per_month",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.gov.il/BlobFolder/dynamiccollectorresultitem/employers-info-300326-1/he/IncomeTax_IncomeTaxEmployersInfo_employers-info-300326-1.pdf",
+          "source_type": "primary",
+          "source_title": "Israel Tax Authority, employers notice 2026-000405 of 30.3.2026: Economic Efficiency Law 2026 - widening of income tax brackets",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+            "https://www.kolzchut.org.il/he/מדרגות_מס_הכנסה",
+            "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf"
+          ],
+          "notes": "Employment income (יגיעה אישית). Economic Efficiency Law (Legislative Amendments for the 2026 Budget Targets) 5786-2026 amended Income Tax Ordinance s.121; notice para. 4: applies retroactively from 1.1.2026. Surtax (s.121B) is a separate parameter. up_to_ils is inclusive in whole shekels of taxable income; null = no upper bound. Bracket boundaries as printed by the Tax Authority (next bracket starts at up_to + 1 shekel)."
+        }
+      ],
+      "brackets_annual": [
+        {
+          "value": [
+            {
+              "up_to_ils": "84120",
+              "rate_bp": 1000
+            },
+            {
+              "up_to_ils": "120720",
+              "rate_bp": 1400
+            },
+            {
+              "up_to_ils": "228000",
+              "rate_bp": 2000
+            },
+            {
+              "up_to_ils": "301200",
+              "rate_bp": 3100
+            },
+            {
+              "up_to_ils": "560280",
+              "rate_bp": 3500
+            },
+            {
+              "up_to_ils": null,
+              "rate_bp": 4700
+            }
+          ],
+          "unit": "ILS_per_year",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.gov.il/BlobFolder/dynamiccollectorresultitem/employers-info-300326-1/he/IncomeTax_IncomeTaxEmployersInfo_employers-info-300326-1.pdf",
+          "source_type": "primary",
+          "source_title": "Israel Tax Authority, employers notice 2026-000405 of 30.3.2026: Economic Efficiency Law 2026 - widening of income tax brackets",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+            "https://www.kolzchut.org.il/he/מדרגות_מס_הכנסה",
+            "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf"
+          ],
+          "notes": "Annual values printed by the Tax Authority (equal to monthly x 12). Retroactive from 1.1.2026. up_to_ils is inclusive in whole shekels of taxable income; null = no upper bound. Bracket boundaries as printed by the Tax Authority (next bracket starts at up_to + 1 shekel)."
+        }
+      ],
+      "brackets_monthly_pre_law_withholding": [
+        {
+          "value": [
+            {
+              "up_to_ils": "7010",
+              "rate_bp": 1000
+            },
+            {
+              "up_to_ils": "10060",
+              "rate_bp": 1400
+            },
+            {
+              "up_to_ils": "16150",
+              "rate_bp": 2000
+            },
+            {
+              "up_to_ils": "22440",
+              "rate_bp": 3100
+            },
+            {
+              "up_to_ils": "46690",
+              "rate_bp": 3500
+            },
+            {
+              "up_to_ils": null,
+              "rate_bp": 4700
+            }
+          ],
+          "unit": "ILS_per_month",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf",
+          "source_type": "primary",
+          "source_title": "Knesset Research and Information Center, 'Description and analysis of the proposal to widen income tax brackets from 2026', 9 Feb 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "PAYSLIP COMPARISON ONLY (T3.5). The brackets employers withheld under before the 2026 law (Knesset doc Table 1, citing the Tax Authority January 2026 booklet). Legally superseded retroactively from 1.1.2026; employers refunded the excess in a later payroll (TA notice para. 5.2). Not to be used for the annual liability estimate.",
+          "effective_to": "2026-03-31",
+          "superseded_by": "brackets_monthly"
+        }
+      ],
+      "brackets_annual_pre_law": [
+        {
+          "value": [
+            {
+              "up_to_ils": "84120",
+              "rate_bp": 1000
+            },
+            {
+              "up_to_ils": "120720",
+              "rate_bp": 1400
+            },
+            {
+              "up_to_ils": "193800",
+              "rate_bp": 2000
+            },
+            {
+              "up_to_ils": "269280",
+              "rate_bp": 3100
+            },
+            {
+              "up_to_ils": "560280",
+              "rate_bp": 3500
+            },
+            {
+              "up_to_ils": null,
+              "rate_bp": 4700
+            }
+          ],
+          "unit": "ILS_per_year",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf",
+          "source_type": "primary",
+          "source_title": "Knesset Research and Information Center, 'Description and analysis of the proposal to widen income tax brackets from 2026', 9 Feb 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "PAYSLIP COMPARISON ONLY. Knesset doc Table 4 ('current' column). Superseded retroactively.",
+          "effective_to": "2026-03-31",
+          "superseded_by": "brackets_annual"
+        }
+      ],
+      "surtax_threshold_annual": [
+        {
+          "value": "721560",
+          "unit": "ILS_per_year",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+          "source_type": "primary",
+          "source_title": "Israel Tax Authority, monthly deductions booklet (לוח עזר לחישוב מס הכנסה ממשכורת ושכר עבודה) for January 2026 onward, updated April 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/מדרגות_מס_הכנסה",
+            "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf"
+          ],
+          "notes": "Income Tax Ordinance s.121B (מס יסף) on taxable income above this amount. Frozen for 2025-2027 by the Economic Efficiency Law (tax-update freeze), Reshumot 3342, 26.12.2024 (booklet ch. A)."
+        }
+      ],
+      "surtax_threshold_monthly": [
+        {
+          "value": "60130",
+          "unit": "ILS_per_month",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+          "source_type": "primary",
+          "source_title": "Israel Tax Authority, monthly deductions booklet (לוח עזר לחישוב מס הכנסה ממשכורת ושכר עבודה) for January 2026 onward, updated April 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/מדרגות_מס_הכנסה"
+          ],
+          "notes": "Employer withholding: surtax applies to salary above 60,130 per month (booklet). Knesset doc writes 'from 60,131' (same boundary); its Table 4 misprints 60,631 - see conflicts."
+        }
+      ],
+      "surtax_rate_bp": [
+        {
+          "value": 300,
+          "unit": "basis_points",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+          "source_type": "primary",
+          "source_title": "Israel Tax Authority, monthly deductions booklet (לוח עזר לחישוב מס הכנסה ממשכורת ושכר עבודה) for January 2026 onward, updated April 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/מדרגות_מס_הכנסה",
+            "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf"
+          ],
+          "notes": "3% on employment income above the threshold (47% + 3% = 50% marginal). An extra 2% on capital income (from 2025) is out of scope (D3)."
+        }
+      ],
+      "credit_point_value_monthly": [
+        {
+          "value": "242",
+          "unit": "ILS_per_month",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+          "source_type": "primary",
+          "source_title": "Israel Tax Authority, monthly deductions booklet (לוח עזר לחישוב מס הכנסה ממשכורת ושכר עבודה) for January 2026 onward, updated April 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf",
+            "https://www.kolzchut.org.il/he/נקודות_זיכוי_ממס_הכנסה"
+          ],
+          "notes": "Booklet ch. C(a), s.33A. Not indexed: amounts frozen 2025-2027."
+        }
+      ],
+      "credit_point_value_annual": [
+        {
+          "value": "2904",
+          "unit": "ILS_per_year",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf",
+          "source_type": "primary",
+          "source_title": "Knesset Research and Information Center, 'Description and analysis of the proposal to widen income tax brackets from 2026', 9 Feb 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/נקודות_זיכוי_ממס_הכנסה"
+          ],
+          "notes": "Inference cross-check: 242 x 12 = 2,904. Knesset doc and Kol Zchut both print 2,904."
+        }
+      ],
+      "credit_points_default_resident": [
+        {
+          "value": "2.25",
+          "unit": "credit_points",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf",
+          "source_type": "primary",
+          "source_title": "Knesset Research and Information Center, 'Description and analysis of the proposal to widen income tax brackets from 2026', 9 Feb 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/נקודות_זיכוי_ממס_הכנסה"
+          ],
+          "notes": "Basic points of every resident. The OWNER ENTERS THEIR OWN COUNT; the engine never assumes it. Decimal string; the engine stores it as quarter-points (integer 9)."
+        }
+      ],
+      "credit_points_additional_woman": [
+        {
+          "value": "0.5",
+          "unit": "credit_points",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf",
+          "source_type": "primary",
+          "source_title": "Knesset Research and Information Center, 'Description and analysis of the proposal to widen income tax brackets from 2026', 9 Feb 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Knesset doc s.1.2 (it cites the Tax Authority booklet of January 2023 for this rule). So a resident woman has 2.75 basic points. The Kol Zchut women's page was not opened. Reference only; the owner enters their count."
+        }
+      ],
+      "shift_work_credit": [
+        {
+          "value": {
+            "rate_bp": 1500,
+            "credit_ceiling_annual_ils": "12540",
+            "income_ceiling_annual_ils": "143040"
+          },
+          "unit": "mixed",
+          "effective_from": "2026-01-01",
+          "status": "to_verify",
+          "source_url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+          "source_type": "primary",
+          "source_title": "Israel Tax Authority, monthly deductions booklet (לוח עזר לחישוב מס הכנסה ממשכורת ושכר עבודה) for January 2026 onward, updated April 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Booklet ch. C 'עבודה במשמרות' (credit 15%, ceilings): the amounts were seen on the primary source. ELIGIBILITY IS NOT VERIFIED (believed to be limited to certain industrial enterprises - unverified). Owner decision 2026-12-16: off unless the owner enables it.",
+          "default_enabled": false
+        }
+      ],
+      "indexation_freeze_2025_2027": [
+        {
+          "value": true,
+          "unit": "boolean",
+          "effective_from": "2025-01-01",
+          "status": "verified",
+          "source_url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+          "source_type": "primary",
+          "source_title": "Israel Tax Authority, monthly deductions booklet (לוח עזר לחישוב מס הכנסה ממשכורת ושכר עבודה) for January 2026 onward, updated April 2026",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Amounts normally indexed under s.120B are not indexed on 1 January 2025-2027 (law published Reshumot 3342, 26.12.2024). The 2026 bracket widening is a legislated exception."
+        }
+      ]
+    },
+    "national_insurance_employee": {
+      "bl_reduced_rate_bp": [
+        {
+          "value": 104,
+          "unit": "basis_points",
+          "effective_from": "2025-01-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Insurance/Rates/Pages/לעובדים%20שכירים.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, contribution rates for salaried employees (לעובדים שכירים)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Employee share, resident aged 18 to retirement age, income up to the reduced-rate threshold. No change during 2026 shown on the page."
+        }
+      ],
+      "bl_full_rate_bp": [
+        {
+          "value": 700,
+          "unit": "basis_points",
+          "effective_from": "2006-01-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Insurance/Rates/Pages/לעובדים%20שכירים.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, contribution rates for salaried employees (לעובדים שכירים)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Employee share on income from the threshold to the maximum insurable income."
+        }
+      ],
+      "health_reduced_rate_bp": [
+        {
+          "value": 323,
+          "unit": "basis_points",
+          "effective_from": "2025-01-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Insurance/Rates/Pages/לעובדים%20שכירים.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, contribution rates for salaried employees (לעובדים שכירים)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": ""
+        }
+      ],
+      "health_full_rate_bp": [
+        {
+          "value": 517,
+          "unit": "basis_points",
+          "effective_from": "2025-02-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Insurance/Rates/Pages/לעובדים%20שכירים.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, contribution rates for salaried employees (לעובדים שכירים)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Total employee rate (BL + health): 4.27% reduced, 12.17% full (page)."
+        }
+      ],
+      "reduced_rate_threshold_monthly": [
+        {
+          "value": "7703",
+          "unit": "ILS_per_month",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Insurance/Rates/Pages/לעובדים%20שכירים.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, contribution rates for salaried employees (לעובדים שכירים)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Use this published number directly. Do NOT derive it as 60% of the average wage: 60% of 13,769 = 8,261.40, which disagrees (see conflicts)."
+        }
+      ],
+      "max_insurable_income_monthly": [
+        {
+          "value": "51910",
+          "unit": "ILS_per_month",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Insurance/Rates/Pages/לעובדים%20שכירים.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, contribution rates for salaried employees (לעובדים שכירים)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "No contributions above this. The page states it is updated each January by the CPI change."
+        }
+      ],
+      "average_wage_section_2": [
+        {
+          "value": "13769",
+          "unit": "ILS_per_month",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20ממוצע.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: average wage (שכר ממוצע)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf"
+          ],
+          "notes": "BTL average wage under s.2 of the National Insurance Law (benefits and contributions). Also printed in the TA booklet ('שכר ממוצע במשק'). Informational; the engine uses the published threshold and ceiling."
+        }
+      ],
+      "average_wage_section_1": [
+        {
+          "value": "13566",
+          "unit": "ILS_per_month",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20ממוצע.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: average wage (שכר ממוצע)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "BTL average wage under s.1 (benefits and contributions). Informational. Not the same figure as the CBS average gross wage (14,349 for Nov 2025, cited by the Knesset doc)."
+        }
+      ]
+    },
+    "minimum_wage": {
+      "monthly": [
+        {
+          "value": "6247.67",
+          "unit": "ILS_per_month",
+          "effective_from": "2025-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/שכר_מינימום"
+          ],
+          "notes": "In force 1.4.2025-31.3.2026. The TA booklet and the Knesset doc print it rounded to 6,248 (see conflicts)."
+        },
+        {
+          "value": "6443.85",
+          "unit": "ILS_per_month",
+          "effective_from": "2026-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/שכר_מינימום"
+          ],
+          "notes": ""
+        }
+      ],
+      "hourly_182": [
+        {
+          "value": "34.32",
+          "unit": "ILS_per_hour",
+          "effective_from": "2025-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Kol Zchut prints 34.33 (6,247.67 / 182 = 34.3278...). BTL figure chosen: conflict C1, resolved by owner 2026-12-16."
+        },
+        {
+          "value": "35.40",
+          "unit": "ILS_per_hour",
+          "effective_from": "2026-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/שכר_מינימום"
+          ],
+          "notes": "182-hour monthly basis (42-hour week)."
+        }
+      ],
+      "hourly_186": [
+        {
+          "value": "33.58",
+          "unit": "ILS_per_hour",
+          "effective_from": "2025-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": ""
+        },
+        {
+          "value": "34.64",
+          "unit": "ILS_per_hour",
+          "effective_from": "2026-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "186-hour basis; legacy (pre-2018 43-hour week)."
+        }
+      ],
+      "daily_five_day_week": [
+        {
+          "value": "288.35",
+          "unit": "ILS_per_day",
+          "effective_from": "2025-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/שכר_מינימום"
+          ],
+          "notes": ""
+        },
+        {
+          "value": "297.40",
+          "unit": "ILS_per_day",
+          "effective_from": "2026-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "BTL prints 297.4; Kol Zchut prints 297.41. BTL figure chosen: conflict C1, resolved by owner 2026-12-16."
+        }
+      ],
+      "daily_six_day_week": [
+        {
+          "value": "249.90",
+          "unit": "ILS_per_day",
+          "effective_from": "2025-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Kol Zchut prints 249.91. BTL figure chosen: conflict C1, resolved by owner 2026-12-16."
+        },
+        {
+          "value": "257.75",
+          "unit": "ILS_per_day",
+          "effective_from": "2026-04-01",
+          "status": "verified",
+          "source_url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "source_type": "primary",
+          "source_title": "Bituach Leumi, general data: minimum wage (שכר מינימום)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/שכר_מינימום"
+          ],
+          "notes": ""
+        }
+      ]
+    },
+    "hours_of_work": {
+      "weekly_hours_private_sector": [
+        {
+          "value": 2520,
+          "unit": "minutes_per_week",
+          "effective_from": "2018-04-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/צו_הרחבה_בדבר_קיצור_שבוע_העבודה_במשק_ל-42_שעות_שבועיות",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: extension order shortening the work week to 42 hours (signed 15.03.2018)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה"
+          ],
+          "notes": "42 hours. The statute (s.3) says 45; the 2018 extension order reduces it to 42 for the private sector."
+        }
+      ],
+      "hourly_divisor_full_time": [
+        {
+          "value": 182,
+          "unit": "hours_per_month",
+          "effective_from": "2018-04-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/צו_הרחבה_בדבר_קיצור_שבוע_העבודה_במשק_ל-42_שעות_שבועיות",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: extension order 42-hour week",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה"
+          ],
+          "notes": "Hourly wage = monthly / 182 (previously 186)."
+        }
+      ],
+      "five_day_week_day_standard": [
+        {
+          "value": {
+            "regular_day_minutes": 516,
+            "regular_days_per_week": 4,
+            "short_day_minutes": 456,
+            "short_days_per_week": 1
+          },
+          "unit": "minutes",
+          "effective_from": "2018-04-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: workday and work week",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/שעות_נוספות"
+          ],
+          "notes": "Private sector, 5-day week: 8h36m on 4 days and one shortened day of 7h36m (excluding break unless agreed). The shortened day is a fixed, defined weekday; the hour cut cannot be spread across days (KZ_42). Work beyond the day's standard is overtime."
+        }
+      ],
+      "six_day_week_day_limits": [
+        {
+          "value": {
+            "regular_day_max_minutes": 480,
+            "day_before_weekly_rest_max_minutes": 420,
+            "weekly_max_minutes": 2520
+          },
+          "unit": "minutes",
+          "effective_from": "2018-04-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: workday and work week",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://he.wikisource.org/wiki/חוק_שעות_עבודה_ומנוחה"
+          ],
+          "notes": "Private sector, 6-day week: the employer sets each day's standard, provided a regular day is at most 8 h, the day before the weekly rest at most 7 h (law s.2), and the week at most 42 h. These are legal LIMITS; the engine's default daily standard is six_day_week_default_day_standard."
+        }
+      ],
+      "six_day_week_default_day_standard": [
+        {
+          "value": {
+            "regular_day_minutes": 480,
+            "day_before_weekly_rest_minutes": 420,
+            "weekly_minutes": 2520
+          },
+          "unit": "minutes",
+          "effective_from": "2018-04-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_שעות_עבודה_ומנוחה",
+          "source_type": "primary",
+          "source_title": "Hours of Work and Rest Law 5711-1951 (חוק שעות עבודה ומנוחה), text on Hebrew Wikisource",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה"
+          ],
+          "notes": "Owner decision 2026-12-16: default per-workplace daily standard for a 6-day week = 8 h on a regular day, 7 h on the day before the weekly rest (law s.2), with the 42 h weekly standard (KZ workday, 2018 extension order). A DEFAULT the owner can edit per workplace. Overtime starts beyond the day's standard or beyond 42 h in the week.",
+          "default_editable_per_workplace": true,
+          "decision": "owner 2026-12-16"
+        }
+      ],
+      "night_work_definition": [
+        {
+          "value": {
+            "window_start": "22:00",
+            "window_end": "06:00",
+            "min_minutes_in_window": 120
+          },
+          "unit": "local_time_Asia/Jerusalem",
+          "effective_from": "1951-01-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_שעות_עבודה_ומנוחה",
+          "source_type": "primary",
+          "source_title": "Hours of Work and Rest Law 5711-1951 (חוק שעות עבודה ומנוחה), text on Hebrew Wikisource",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/עבודה_במשמרת_לילה"
+          ],
+          "notes": "Law s.1: night work = work of which at least two hours fall between 22:00 and 06:00."
+        }
+      ],
+      "night_shift_full_day_minutes": [
+        {
+          "value": 420,
+          "unit": "minutes",
+          "effective_from": "1951-01-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_שעות_עבודה_ומנוחה",
+          "source_type": "primary",
+          "source_title": "Hours of Work and Rest Law 5711-1951 (חוק שעות עבודה ומנוחה), text on Hebrew Wikisource",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/עבודה_במשמרת_לילה",
+            "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה"
+          ],
+          "notes": "Law s.2(b): a night-work day does not exceed 7 hours; overtime from the 8th hour. Applies in both 5- and 6-day weeks (KZ_NIGHT FAQ). The law grants no night premium; any premium comes from a collective agreement or extension order."
+        }
+      ],
+      "night_shift_overtime_counted_per_day_only": [
+        {
+          "value": true,
+          "unit": "boolean",
+          "effective_from": "2018-03-14",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/שעות_נוספות",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: overtime",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "For night-shift work, overtime is calculated per day only and cannot be offset against another day."
+        }
+      ],
+      "overtime_tier1": [
+        {
+          "value": {
+            "rate_bp": 12500,
+            "max_minutes_per_day": 120
+          },
+          "unit": "mixed",
+          "effective_from": "1951-01-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_שעות_עבודה_ומנוחה",
+          "source_type": "primary",
+          "source_title": "Hours of Work and Rest Law 5711-1951 (חוק שעות עבודה ומנוחה), text on Hebrew Wikisource",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה"
+          ],
+          "notes": "Law s.16(a): at least 125% for the first two overtime hours of a day."
+        }
+      ],
+      "overtime_tier2_rate_bp": [
+        {
+          "value": 15000,
+          "unit": "basis_points",
+          "effective_from": "1951-01-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_שעות_עבודה_ומנוחה",
+          "source_type": "primary",
+          "source_title": "Hours of Work and Rest Law 5711-1951 (חוק שעות עבודה ומנוחה), text on Hebrew Wikisource",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה"
+          ],
+          "notes": "Law s.16(a): at least 150% for each further overtime hour."
+        }
+      ],
+      "overtime_trigger": [
+        {
+          "value": "daily_or_weekly_quota",
+          "unit": "enum",
+          "effective_from": "2018-04-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: workday and work week",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/שעות_נוספות"
+          ],
+          "notes": "An employee employed beyond the daily OR weekly quota is entitled to overtime pay (KZ example: a Friday after a 42-hour Sun-Thu week gives 2 h at 125% and 2 h at 150%). HOW to combine daily and weekly excess without double counting is NOT specified by the sources opened; it remains the engine decision listed in docs/plan.md."
+        }
+      ],
+      "overtime_limits": [
+        {
+          "value": {
+            "max_day_minutes_including_overtime": 720,
+            "max_overtime_minutes_per_week": 960,
+            "night_worker_max_week_minutes_including_overtime": 3480
+          },
+          "unit": "minutes",
+          "effective_from": "2018-03-14",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/שעות_נוספות",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: overtime (general overtime permit of 14.03.2018)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/עבודה_במשמרת_לילה",
+            "https://www.kolzchut.org.il/he/יום_עבודה_ושבוע_עבודה"
+          ],
+          "notes": "12 h/day including overtime, 16 overtime hours/week, 58 h/week for night workers. Wartime permits may raise these. Legal limits, used for warnings only, never to cap pay."
+        }
+      ],
+      "weekly_rest_minutes": [
+        {
+          "value": 2160,
+          "unit": "minutes",
+          "effective_from": "1951-01-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_שעות_עבודה_ומנוחה",
+          "source_type": "primary",
+          "source_title": "Hours of Work and Rest Law 5711-1951 (חוק שעות עבודה ומנוחה), text on Hebrew Wikisource",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Law s.7(a): at least 36 consecutive hours."
+        }
+      ],
+      "weekly_rest_work_rate_bp": [
+        {
+          "value": 15000,
+          "unit": "basis_points",
+          "effective_from": "1951-01-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_שעות_עבודה_ומנוחה",
+          "source_type": "primary",
+          "source_title": "Hours of Work and Rest Law 5711-1951 (חוק שעות עבודה ומנוחה), text on Hebrew Wikisource",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Law s.17(a)(1): at least 150% for hours worked during the weekly rest."
+        }
+      ],
+      "weekly_rest_overtime_rates": [
+        {
+          "value": null,
+          "unit": "basis_points",
+          "effective_from": null,
+          "status": "to_verify",
+          "source_url": null,
+          "source_type": null,
+          "source_title": null,
+          "verified_at": null,
+          "corroborated_by": [],
+          "notes": "No source found; value not used by the engine until verified. Rates for overtime during the weekly rest (often cited as 175%/200%) were not found in the law sections opened; the figures are not recorded."
+        }
+      ],
+      "weekly_rest_substitute_day": [
+        {
+          "value": null,
+          "unit": "rule",
+          "effective_from": null,
+          "status": "secondary_only",
+          "source_url": "https://practiceguides.chambers.com/practice-guides/employment-2024/israel",
+          "source_type": "secondary",
+          "source_title": "Chambers practice guide (as cited in docs/plan.md; not re-opened)",
+          "verified_at": null,
+          "corroborated_by": [],
+          "notes": "docs/plan.md says rest-day work earns 150% plus a substitute rest day. The substitute-day rule was not confirmed on a primary source in T0.3. Not a pay parameter."
+        }
+      ]
+    },
+    "sick_pay": {
+      "accrual_days_per_full_month": [
+        {
+          "value": "1.5",
+          "unit": "days",
+          "effective_from": "1976-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_מחלה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: sick pay (Sick Pay Law)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "18 days per full work year. Stored as a decimal string; the engine works in half-days. effective_from is the law's era, not a precise date."
+        }
+      ],
+      "accrual_max_days": [
+        {
+          "value": 90,
+          "unit": "days",
+          "effective_from": "1976-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_מחלה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: sick pay",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": ""
+        }
+      ],
+      "pay_schedule": [
+        {
+          "value": [
+            {
+              "from_day": 1,
+              "to_day": 1,
+              "rate_bp": 0
+            },
+            {
+              "from_day": 2,
+              "to_day": 3,
+              "rate_bp": 5000
+            },
+            {
+              "from_day": 4,
+              "to_day": null,
+              "rate_bp": 10000
+            }
+          ],
+          "unit": "basis_points_of_daily_wage",
+          "effective_from": "1976-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_מחלה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: sick pay",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": ""
+        }
+      ],
+      "partial_month_accrual_divisor": [
+        {
+          "value": {
+            "five_day_week": "21.66",
+            "six_day_week": "25"
+          },
+          "unit": "days",
+          "effective_from": "1976-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_מחלה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: sick pay",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "For part-time, hourly and mid-month workers: accrual = actual work days / divisor x 1.5. The page's formula text reads inverted ('21.66 / actual days x 1.5'), but its own example (10 days -> 0.69) matches actual_days / 21.66 x 1.5 = 0.6925 (Inference)."
+        }
+      ],
+      "daily_wage_basis_hourly": [
+        {
+          "value": null,
+          "unit": "rule",
+          "effective_from": null,
+          "status": "to_verify",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_מחלה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: sick pay",
+          "verified_at": null,
+          "corroborated_by": [],
+          "notes": "How the daily sick-pay amount is computed for an hourly worker is on separate Kol Zchut pages that were not opened."
+        }
+      ]
+    },
+    "annual_leave": {
+      "statutory_days_gross_by_seniority": [
+        {
+          "value": [
+            {
+              "years_from": 1,
+              "years_to": 5,
+              "days": 16
+            },
+            {
+              "years_from": 6,
+              "years_to": 6,
+              "days": 18
+            },
+            {
+              "years_from": 7,
+              "years_to": 7,
+              "days": 21
+            },
+            {
+              "years_from": 8,
+              "years_to": 8,
+              "days": 22
+            },
+            {
+              "years_from": 9,
+              "years_to": 9,
+              "days": 23
+            },
+            {
+              "years_from": 10,
+              "years_to": 10,
+              "days": 24
+            },
+            {
+              "years_from": 11,
+              "years_to": 11,
+              "days": 25
+            },
+            {
+              "years_from": 12,
+              "years_to": 12,
+              "days": 26
+            },
+            {
+              "years_from": 13,
+              "years_to": 13,
+              "days": 27
+            },
+            {
+              "years_from": 14,
+              "years_to": null,
+              "days": 28
+            }
+          ],
+          "unit": "calendar_days_per_year",
+          "effective_from": "2017-01-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_חופשה_שנתית",
+          "source_type": "primary",
+          "source_title": "Annual Leave Law 5711-1951 (חוק חופשה שנתית), text on Hebrew Wikisource",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_5_ימים",
+            "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_6_ימים"
+          ],
+          "notes": "Law s.3(a). AUTHORITATIVE table (owner decision 2026-12-16, conflict C6): converted to work days per week type by gross_to_net_conversion; editable per workplace from the employment contract - check against contract at T4.1. Leave days may include only one weekly rest day per seven leave days. Years 1-5 rose from 14 (to 30.6.2016) to 15 (from 1.7.2016) to 16 (from 1.1.2017), per Kol Zchut.",
+          "editable_per_workplace": true,
+          "decision": "owner 2026-12-16"
+        }
+      ],
+      "gross_to_net_conversion": [
+        {
+          "value": {
+            "six_day_week": "net = gross - 1 * floor(gross / 7)",
+            "five_day_week": "net = gross - 2 * floor(gross / 7) (candidate)"
+          },
+          "unit": "rule",
+          "effective_from": "2017-01-01",
+          "status": "to_verify",
+          "source_url": "https://he.wikisource.org/wiki/חוק_חופשה_שנתית",
+          "source_type": "primary",
+          "source_title": "Annual Leave Law 5711-1951 (חוק חופשה שנתית), text on Hebrew Wikisource",
+          "verified_at": null,
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_5_ימים",
+            "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_6_ימים"
+          ],
+          "notes": "Inference. Six-day: follows law s.3(a) (one weekly rest day per 7 leave days) and reproduces all 10 rows of the Kol Zchut 6-day table. Five-day: the candidate rule (two rest days per 7 leave days) reproduces 9 of 10 Kol Zchut rows; year 13 (gross 27) gives 21 but Kol Zchut prints 20 (conflict C9, open). The law text read does not state the five-day conversion. Editable per workplace; check against contract at T4.1.",
+          "editable_per_workplace": true
+        }
+      ],
+      "net_days_five_day_week_statutory": [
+        {
+          "value": [
+            {
+              "years_from": 1,
+              "years_to": 5,
+              "days": 12
+            },
+            {
+              "years_from": 6,
+              "years_to": 6,
+              "days": 14
+            },
+            {
+              "years_from": 7,
+              "years_to": 7,
+              "days": 15
+            },
+            {
+              "years_from": 8,
+              "years_to": 8,
+              "days": 16
+            },
+            {
+              "years_from": 9,
+              "years_to": 9,
+              "days": 17
+            },
+            {
+              "years_from": 10,
+              "years_to": 10,
+              "days": 18
+            },
+            {
+              "years_from": 11,
+              "years_to": 11,
+              "days": 19
+            },
+            {
+              "years_from": 12,
+              "years_to": null,
+              "days": 20
+            }
+          ],
+          "unit": "work_days_per_year",
+          "effective_from": "2017-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_5_ימים",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: annual leave days, 5-day week (raw table parsed)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://he.wikisource.org/wiki/חוק_חופשה_שנתית"
+          ],
+          "notes": "DISPLAY / REFERENCE ONLY (owner decision 2026-12-16, C6); the engine computes from the law's table. Year 13 differs from the candidate conversion (C9).",
+          "usage": "display_reference_only"
+        }
+      ],
+      "net_days_six_day_week_statutory": [
+        {
+          "value": [
+            {
+              "years_from": 1,
+              "years_to": 5,
+              "days": 14
+            },
+            {
+              "years_from": 6,
+              "years_to": 6,
+              "days": 16
+            },
+            {
+              "years_from": 7,
+              "years_to": 7,
+              "days": 18
+            },
+            {
+              "years_from": 8,
+              "years_to": 8,
+              "days": 19
+            },
+            {
+              "years_from": 9,
+              "years_to": 9,
+              "days": 20
+            },
+            {
+              "years_from": 10,
+              "years_to": 10,
+              "days": 21
+            },
+            {
+              "years_from": 11,
+              "years_to": 11,
+              "days": 22
+            },
+            {
+              "years_from": 12,
+              "years_to": 12,
+              "days": 23
+            },
+            {
+              "years_from": 13,
+              "years_to": null,
+              "days": 24
+            }
+          ],
+          "unit": "work_days_per_year",
+          "effective_from": "2017-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_6_ימים",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: annual leave days, 6-day week (raw table parsed)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://he.wikisource.org/wiki/חוק_חופשה_שנתית"
+          ],
+          "notes": "DISPLAY / REFERENCE ONLY (owner decision 2026-12-16, C6); the engine computes from the law's table. Every row equals the six-day conversion of the law's table.",
+          "usage": "display_reference_only"
+        }
+      ],
+      "net_days_five_day_week_extension_order_1990": [
+        {
+          "value": [
+            {
+              "years_from": 1,
+              "years_to": 5,
+              "days": 12
+            },
+            {
+              "years_from": 6,
+              "years_to": 8,
+              "days": 17
+            },
+            {
+              "years_from": 9,
+              "years_to": null,
+              "days": 23
+            }
+          ],
+          "unit": "work_days_per_year",
+          "effective_from": "2017-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_5_ימים",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: annual leave days, 5-day week (extension order 1990 table)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Applies only where the 1990 extension order on a shortened work week covers the workplace; the employee gets the higher of this and the statutory table. Whether it covers the owner's workplaces is TO VERIFY (owner input)."
+        }
+      ],
+      "proration": [
+        {
+          "value": {
+            "full_year_min_work_days": 200,
+            "partial_year_min_work_days": 240,
+            "rounding": "floor_whole_days"
+          },
+          "unit": "rule",
+          "effective_from": "1951-01-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_חופשה_שנתית",
+          "source_type": "primary",
+          "source_title": "Annual Leave Law 5711-1951 (חוק חופשה שנתית), text on Hebrew Wikisource",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_5_ימים",
+            "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_6_ימים"
+          ],
+          "notes": "Law s.3(b),(c): below 200 actual work days (whole year) or 240 (part year), entitlement = table x actual_days / 200 (or 240); fractions of a day are not counted (KZ: round down). Paid sick days count as work days (KZ)."
+        }
+      ],
+      "short_employment_supplement": [
+        {
+          "value": {
+            "min_work_days": 75,
+            "supplement_rate_bp": 400
+          },
+          "unit": "mixed",
+          "effective_from": "1951-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/חופשה_שנתית",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: annual leave",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Hourly/daily workers working (or expected to work) under 75 days with the employer get no leave but a supplement of at least 4% of wages."
+        }
+      ]
+    },
+    "holiday_pay": {
+      "eligibility_hourly": [
+        {
+          "value": {
+            "min_seniority_months": 3,
+            "requires_work_day_before_and_after": true,
+            "consented_absence_counts": true,
+            "holiday_on_friday_or_saturday": "not_paid_unless_workplace_works_that_day_or_agreement",
+            "pay_basis": "regular_day_pay_excluding_travel"
+          },
+          "unit": "rule",
+          "effective_from": "2000-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_חגים",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: holiday pay (Extension Order - Framework Agreement 2000, s.7)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Conditions as summarised by Kol Zchut. For variable hours, day pay = average daily hours x hourly wage. effective_from is approximate (the order's year)."
+        }
+      ],
+      "paid_holidays_count_hourly": [
+        {
+          "value": null,
+          "unit": "days_per_year",
+          "effective_from": null,
+          "status": "to_verify",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_חגים",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: holiday pay",
+          "verified_at": null,
+          "corroborated_by": [],
+          "notes": "Kol Zchut states '9 holidays' for monthly employees only; the list and count for hourly workers were not confirmed. No value recorded."
+        }
+      ],
+      "average_lookback_period": [
+        {
+          "value": 3,
+          "unit": "months",
+          "effective_from": "2000-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_חגים",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: holiday pay",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Owner decision 2026-12-16 (C7): default 3 months, one of the two readings Kol Zchut reports (the other is 12 months; no binding ruling). Editable per workplace; check against a payslip with holiday pay.",
+          "editable_per_workplace": true,
+          "decision": "owner 2026-12-16"
+        }
+      ]
+    },
+    "travel": {
+      "max_daily_reimbursement": [
+        {
+          "value": "22.60",
+          "unit": "ILS_per_work_day",
+          "effective_from": "2016-02-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_נסיעה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: travel expenses (דמי נסיעה)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.malam-payroll.com/wp-content/uploads/2026/08/nesiot16.8.26.pdf"
+          ],
+          "notes": "Extension order on employer participation in travel expenses 2016, s.2: up to 22.60 per work day from 1.2.2016 (order signed 8.8.2016, published in Yalkut HaPirsumim 7319 on 11.8.2016). Order text read from a Nevo copy hosted by a payroll vendor. The gov.il Ministry of Labor pages returned HTTP 403 and were not opened. No 2026 change found."
+        }
+      ],
+      "pass_rule": [
+        {
+          "value": "lesser_of_daily_fares_or_monthly_pass",
+          "unit": "rule",
+          "effective_from": "2016-02-01",
+          "status": "verified",
+          "source_url": "https://www.malam-payroll.com/wp-content/uploads/2026/08/nesiot16.8.26.pdf",
+          "source_type": "primary",
+          "source_title": "Extension order on travel expenses 2016 (Nevo copy)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [
+            "https://www.kolzchut.org.il/he/דמי_נסיעה"
+          ],
+          "notes": "Order s.4: by the discounted bus fare or discounted monthly pass. s.3: only for days actually worked using transport. s.6: half when the employer transports one way. s.7: none for absence days."
+        }
+      ],
+      "tax_treatment": [
+        {
+          "value": {
+            "income_tax": true,
+            "national_insurance": true,
+            "health_tax": true
+          },
+          "unit": "rule",
+          "effective_from": "2016-02-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_נסיעה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: travel expenses",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Owner-approved default (2026-12-16): taxable income and subject to BL and health tax. Kol Zchut: the reimbursement counts as income for tax purposes; the employer deducts income tax, BL and health tax. To verify on Tax Authority source (no Tax Authority page was opened).",
+          "owner_approved_default": true,
+          "decision": "owner 2026-12-16"
+        }
+      ]
+    },
+    "recuperation_pay": {
+      "day_value_private_sector": [
+        {
+          "value": "451.50",
+          "unit": "ILS_per_day",
+          "effective_from": "2025-07-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_הבראה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: recuperation pay (דמי הבראה)",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Recuperation year 2026 (1.7.2025-30.6.2026); previous 418. A value from 1.7.2026 was not shown or checked (to verify)."
+        }
+      ],
+      "days_by_seniority": [
+        {
+          "value": [
+            {
+              "years_from": 1,
+              "years_to": 1,
+              "days": 5
+            },
+            {
+              "years_from": 2,
+              "years_to": 3,
+              "days": 6
+            },
+            {
+              "years_from": 4,
+              "years_to": 10,
+              "days": 7
+            },
+            {
+              "years_from": 11,
+              "years_to": 15,
+              "days": 8
+            },
+            {
+              "years_from": 16,
+              "years_to": 19,
+              "days": 9
+            },
+            {
+              "years_from": 20,
+              "years_to": null,
+              "days": 10
+            }
+          ],
+          "unit": "days_per_year",
+          "effective_from": "2025-07-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/דמי_הבראה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: recuperation pay",
+          "verified_at": "2026-12-16",
+          "corroborated_by": [],
+          "notes": "Eligible after 12 months. Hourly worker: weekly hours x days x day value / 42. Taxable: income tax, BL and health tax (KZ)."
+        }
+      ]
+    }
+  },
+  "conflicts": [
+    {
+      "id": "C1",
+      "parameter": "minimum_wage.hourly_182 (2025-04-01) and minimum_wage.daily_* rounding",
+      "sources": [
+        {
+          "url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "value": "hourly 34.32; daily 6-day 249.90 (2025-04); daily 5-day 297.4 (2026-04)"
+        },
+        {
+          "url": "https://www.kolzchut.org.il/he/שכר_מינימום",
+          "value": "hourly 34.33; daily 6-day 249.91 (2025-04); daily 5-day 297.41 (2026-04)"
+        }
+      ],
+      "impact": "At most 1 agora per hour or day; only affects minimum-wage checks for Jan-Mar 2026 hourly pay and daily figures (not used for gross).",
+      "proposed_resolution": "Use the Bituach Leumi figures (the agency's own published table); 6,247.67/182 = 34.3278 suggests BTL truncates where Kol Zchut rounds. Owner to confirm.",
+      "status": "resolved",
+      "resolved_by": "owner",
+      "resolved_at": "2026-12-16",
+      "resolution": "Use the Bituach Leumi figures (the agency's own published table); 6,247.67/182 = 34.3278 suggests BTL truncates where Kol Zchut rounds. Owner to confirm."
+    },
+    {
+      "id": "C2",
+      "parameter": "minimum_wage.monthly (2025-04-01)",
+      "sources": [
+        {
+          "url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20מינימום.aspx",
+          "value": "6,247.67"
+        },
+        {
+          "url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+          "value": "6,248 (for exempt provident-fund withdrawal)"
+        },
+        {
+          "url": "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf",
+          "value": "6,248"
+        }
+      ],
+      "impact": "None on gross or net; the 6,248 figures are whole-shekel roundings used for other purposes.",
+      "proposed_resolution": "Use 6,247.67 (BTL, Kol Zchut). Owner to confirm.",
+      "status": "resolved",
+      "resolved_by": "owner",
+      "resolved_at": "2026-12-16",
+      "resolution": "Use 6,247.67 (BTL, Kol Zchut). Owner to confirm."
+    },
+    {
+      "id": "C3",
+      "parameter": "income_tax.surtax_threshold_monthly / start of top bracket",
+      "sources": [
+        {
+          "url": "https://fs.knesset.gov.il/globaldocs/MMM/a4622f6b-9905-f111-a13e-005056aa7c52/2_a4622f6b-9905-f111-a13e-005056aa7c52_11_21431.pdf",
+          "value": "Table 4: top bracket starts at 60,631 per month (both columns); Table 1 and text: 60,131"
+        },
+        {
+          "url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+          "value": "60,130 per month (721,560 per year)"
+        }
+      ],
+      "impact": "None if the Tax Authority value is used; it would only matter for monthly income between 60,131 and 60,631.",
+      "proposed_resolution": "Treat 60,631 as a misprint in the Knesset research doc; use the Tax Authority 60,130/721,560. Owner to confirm.",
+      "status": "resolved",
+      "resolved_by": "owner",
+      "resolved_at": "2026-12-16",
+      "resolution": "Treat 60,631 as a misprint in the Knesset research doc; use the Tax Authority 60,130/721,560. Owner to confirm."
+    },
+    {
+      "id": "C4",
+      "parameter": "income_tax.brackets_* (citation metadata only)",
+      "sources": [
+        {
+          "url": "https://www.gov.il/BlobFolder/dynamiccollectorresultitem/employers-info-300326-1/he/IncomeTax_IncomeTaxEmployersInfo_employers-info-300326-1.pdf",
+          "value": "law approved 30.3.2026; chapter 'פרק ה''"
+        },
+        {
+          "url": "https://www.gov.il/BlobFolder/generalpage/income-tax-monthly-deductions-booklet/he/generalInformation_income-tax-monthly-deductions-booklet_monthly-deductions-booklet-2026.pdf",
+          "value": "law published / s.121 amended 31.3.2026; chapter 'פרק ג''"
+        },
+        {
+          "url": "docs/plan.md",
+          "value": "budget passed on 30 March 2026"
+        }
+      ],
+      "impact": "None on values: both state the brackets apply from 1.1.2026.",
+      "proposed_resolution": "Record effective_from 2026-01-01; cite approval 30.3 and publication 31.3. Owner to confirm.",
+      "status": "resolved",
+      "resolved_by": "owner",
+      "resolved_at": "2026-12-16",
+      "resolution": "Record effective_from 2026-01-01; cite approval 30.3 and publication 31.3. Owner to confirm."
+    },
+    {
+      "id": "C5",
+      "parameter": "national_insurance_employee.reduced_rate_threshold_monthly (derivation)",
+      "sources": [
+        {
+          "url": "https://www.btl.gov.il/Insurance/Rates/Pages/לעובדים%20שכירים.aspx",
+          "value": "7,703 from 1.1.2026"
+        },
+        {
+          "url": "https://www.btl.gov.il/Mediniyut/GeneralData/Pages/שכר%20ממוצע.aspx",
+          "value": "average wage 13,769 (s.2) / 13,566 (s.1); 60% = 8,261.40 / 8,139.60"
+        },
+        {
+          "url": ".claude/skills/il-payroll-rules/SKILL.md",
+          "value": "threshold described as 60% of the average wage"
+        }
+      ],
+      "impact": "If the engine derived the threshold from the average wage it would be wrong by about 558 shekels; deductions would be misestimated. No impact if the published 7,703 is used.",
+      "proposed_resolution": "Use the published 7,703 and ceiling 51,910 directly; never derive them. Inference (to verify): 2026 thresholds appear to be indexed by CPI rather than reset to 60% of the 2026 average wage. Correct the skill text (architect owns .claude/).",
+      "status": "resolved",
+      "resolved_by": "owner",
+      "resolved_at": "2026-12-16",
+      "resolution": "Use the published 7,703 and ceiling 51,910 directly; never derive them. Inference (to verify): 2026 thresholds appear to be indexed by CPI rather than reset to 60% of the 2026 average wage. Correct the skill text (architect owns .claude/)."
+    },
+    {
+      "id": "C6",
+      "parameter": "annual_leave.* (early-year entitlement and net-day tables)",
+      "sources": [
+        {
+          "url": "docs/plan.md",
+          "value": "sources conflict: 12, 14 or 16 days; working vs calendar days"
+        },
+        {
+          "url": "https://he.wikisource.org/wiki/חוק_חופשה_שנתית",
+          "value": "16 calendar days for years 1-5 (s.3), only one weekly rest day per 7 leave days"
+        },
+        {
+          "url": "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_5_ימים",
+          "value": "5-day week: 12 net / 16 gross for years 1-5; net 20 for years 12, 13, 14+ (gross 26, 27, 28); year 6 net 14 (gross 18)"
+        },
+        {
+          "url": "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_6_ימים",
+          "value": "6-day week: 14 net / 16 gross for years 1-5; net 24 for years 13 and 14+ (gross 27, 28)"
+        }
+      ],
+      "impact": "Leave balance display and leave-pay estimate. The 12/14/16 disagreement is explained (16 calendar days = 12 work days in a 5-day week = 14 in a 6-day week; 14 calendar days was the rule before 1.7.2016), but Kol Zchut's net tables are not a fixed function of the law's gross days at higher seniority, and the law text read does not define the 5-day net conversion.",
+      "proposed_resolution": "The law's calendar-day table (Annual Leave Law s.3) is authoritative, converted per week type (five-day / six-day), editable per workplace from the contract; Kol Zchut figures kept for display/reference only. Check against contract at T4.1.",
+      "status": "resolved",
+      "resolved_by": "owner",
+      "resolved_at": "2026-12-16",
+      "resolution": "The law's calendar-day table (Annual Leave Law s.3) is authoritative, converted per week type (five-day / six-day), editable per workplace from the contract; Kol Zchut figures kept for display/reference only. Check against contract at T4.1."
+    },
+    {
+      "id": "C7",
+      "parameter": "holiday_pay.average_lookback_period",
+      "sources": [
+        {
+          "url": "https://www.kolzchut.org.il/he/דמי_חגים",
+          "value": "3 months (one reading) vs 12 months (another); no binding ruling"
+        }
+      ],
+      "impact": "Holiday-day pay for variable-hours hourly workers.",
+      "proposed_resolution": "Default 3 months, configurable per workplace, and check against a payslip that contains holiday pay. Owner to decide.",
+      "status": "resolved",
+      "resolved_by": "owner",
+      "resolved_at": "2026-12-16",
+      "resolution": "Default 3 months, editable per workplace; check against a payslip containing holiday pay."
+    },
+    {
+      "id": "C8",
+      "parameter": "travel.max_daily_reimbursement (date)",
+      "sources": [
+        {
+          "url": "https://www.kolzchut.org.il/he/דמי_נסיעה",
+          "value": "cites the order 'of 11.08.2016'"
+        },
+        {
+          "url": "https://www.malam-payroll.com/wp-content/uploads/2026/08/nesiot16.8.26.pdf",
+          "value": "22.60 in force from 1.2.2016; signed 8.8.2016; published 11.8.2016"
+        }
+      ],
+      "impact": "None for 2026 (the value is 22.60 either way).",
+      "proposed_resolution": "effective_from 2016-02-01 (order s.2, s.8); 11.8.2016 is the publication date. Owner to confirm.",
+      "status": "resolved",
+      "resolved_by": "owner",
+      "resolved_at": "2026-12-16",
+      "resolution": "effective_from 2016-02-01 (order s.2, s.8); 11.8.2016 is the publication date. Owner to confirm."
+    },
+    {
+      "id": "C9",
+      "parameter": "annual_leave.gross_to_net_conversion (five-day week)",
+      "sources": [
+        {
+          "url": "https://he.wikisource.org/wiki/חוק_חופשה_שנתית",
+          "value": "s.3(a): 27 calendar days in year 13; candidate five-day conversion 27 - 2*floor(27/7) = 21 work days (Inference)"
+        },
+        {
+          "url": "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_5_ימים",
+          "value": "year 13: 20 work days (gross 27)"
+        }
+      ],
+      "impact": "One leave day per year for a five-day-week worker in seniority year 13 only; the other 9 rows agree. Not relevant to the owner's early seniority years.",
+      "proposed_resolution": "Use the law-based conversion (21) as the engine default, since the law table is authoritative (C6), and show Kol Zchut's 20 as reference; confirm the five-day conversion rule against the contract at T4.1.",
+      "status": "open"
+    }
+  ]
+}

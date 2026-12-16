@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS payslip_actual;
+DROP INDEX IF EXISTS bonus_workplace_month;
+DROP TABLE IF EXISTS bonus;
+DROP INDEX IF EXISTS leave_entry_one_per_day;
+DROP TABLE IF EXISTS leave_entry;
+DROP INDEX IF EXISTS shift_start;
+DROP INDEX IF EXISTS shift_workplace_start;
+DROP INDEX IF EXISTS shift_one_open;
+DROP TABLE IF EXISTS shift;

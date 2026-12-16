@@ -1,0 +1,76 @@
+/*
+ * Design tokens (T1.4). Every component reads these custom properties; no raw values
+ * in component CSS except 0 and 100%.
+ * Colours: contrast ratios are computed against --color-surface (#ffffff) and are to be
+ * confirmed by the axe and manual accessibility pass (T5.2).
+ */
+:root {
+  /* Spacing scale (4 px base). */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+
+  /* Type scale. System fonts only: no download, Hebrew glyphs provided by the OS. */
+  --font-family: system-ui, "Segoe UI", "Noto Sans Hebrew", "Arial Hebrew", Arial, sans-serif;
+  --font-size-xs: 0.8125rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.5rem;
+  --font-size-2xl: 2rem;
+  --line-height-tight: 1.25;
+  --line-height-body: 1.5;
+  --font-weight-regular: 400;
+  --font-weight-bold: 700;
+
+  /* Neutral and brand colours. */
+  --color-bg: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-text: #1a1d21;
+  --color-text-muted: #4a5360;
+  --color-border: #c9ced6;
+  --color-primary: #0b5cad;
+  --color-primary-contrast: #ffffff;
+  --color-primary-soft: #e3eefa;
+  --color-focus: #b4570a;
+  --color-warning-bg: #fff4d6;
+  --color-warning-text: #5c4200;
+  --color-error-text: #a11a1a;
+  --color-danger: #b42318;
+  --color-danger-contrast: #ffffff;
+  --color-muted-surface: #eef0f3;
+
+  /*
+   * Workplace palette: placeholder values. To be validated with the dataviz skill
+   * (3:1 non-text contrast against the surface, distinguishable pairs) in T4.4 / T5.2.
+   */
+  --wp-1: #1f6fb2;
+  --wp-2: #c2410c;
+  --wp-3: #2e7d32;
+  --wp-4: #8e24aa;
+  --wp-5: #a16207;
+  --wp-6: #0f766e;
+  --wp-7: #be185d;
+  --wp-8: #4b5563;
+
+  /* Shape and size. */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 1rem;
+  --radius-pill: 999px;
+  --touch-target: 44px;
+  --focus-ring-width: 3px;
+  --border-width: 1px;
+  --nav-inline-size: 13rem;
+  --content-max-inline-size: 48rem;
+  --shadow-raised: 0 1px 3px rgb(0 0 0 / 0.15);
+  --hold-size: min(70vw, 16rem);
+  --chip-dot-size: 0.75rem;
+  --chip-bar-block-size: 0.3rem;
+  --calendar-cell-min-block-size: 4.5rem;
+  --input-narrow-inline-size: 7rem;
+}

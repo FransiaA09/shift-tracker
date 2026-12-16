@@ -1,0 +1,21 @@
+# Build context filter for Dockerfile (BuildKit reads <Dockerfile>.dockerignore). Owner: qa-devops.
+# Deny everything, then allow only what the build stages COPY. Host build output, node_modules,
+# databases and env files never enter the context.
+*
+!Cargo.toml
+!Cargo.lock
+!rust-toolchain.toml
+!crates/
+!migrations/
+!apps/web/
+!infra/caddy/Caddyfile
+!infra/docker/healthcheck.sh
+**/target
+**/node_modules
+apps/web/dist
+**/*.db
+**/*.db-*
+**/*.sqlite*
+**/.env*
+**/*.pem
+**/*.key

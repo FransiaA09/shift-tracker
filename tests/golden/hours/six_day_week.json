@@ -1,0 +1,38 @@
+{
+  "description": "Six-day week, day shifts: daily overtime Sun-Thu, weekly excess on Friday.",
+  "working": [
+    "Rate 60 ILS/h = 100 agorot/min, so gross = sum(minutes x rate_bp / 100).",
+    "Sun-Thu 08:00-17:00 minus 30 min break = 510 min; six-day regular day standard 480 -> 30 OT @125% per day.",
+    "Week regular after Thu = 5 x 480 = 2400. Friday (day before rest) standard 420, weekly remaining 2520-2400 = 120 -> quota 120.",
+    "Friday 420 min: 120 regular, 300 OT: first 120 @125%, last 180 @150%.",
+    "Regular 2520, OT125 150+120 = 270, OT150 180; total 2970.",
+    "Gross = 2520x100 + 270x125 + 180x150 = 252000 + 33750 + 27000 = 312750."
+  ],
+  "time_zone": "Asia/Jerusalem",
+  "from": "2026-01-01",
+  "to": "2026-01-31",
+  "workplaces": [
+    { "id": 1, "schedule_type": "shift_based", "week_type": "six_day",
+      "rates": [ { "from": "2025-01-01", "hourly_ils": "60" } ] }
+  ],
+  "shifts": [
+    { "workplace_id": 1, "start": "2026-01-04T08:00:00+02:00", "end": "2026-01-04T17:00:00+02:00", "break_minutes": 30 },
+    { "workplace_id": 1, "start": "2026-01-05T08:00:00+02:00", "end": "2026-01-05T17:00:00+02:00", "break_minutes": 30 },
+    { "workplace_id": 1, "start": "2026-01-06T08:00:00+02:00", "end": "2026-01-06T17:00:00+02:00", "break_minutes": 30 },
+    { "workplace_id": 1, "start": "2026-01-07T08:00:00+02:00", "end": "2026-01-07T17:00:00+02:00", "break_minutes": 30 },
+    { "workplace_id": 1, "start": "2026-01-08T08:00:00+02:00", "end": "2026-01-08T17:00:00+02:00", "break_minutes": 30 },
+    { "workplace_id": 1, "start": "2026-01-09T08:00:00+02:00", "end": "2026-01-09T15:00:00+02:00", "break_minutes": 0 }
+  ],
+  "expected": {
+    "workplaces": [
+      { "workplace_id": 1, "worked_minutes": 2970, "regular_minutes": 2520, "gross_agorot": 312750,
+        "buckets": [
+          { "kind": "regular", "rate_bp": 10000, "minutes": 2520 },
+          { "kind": "overtime", "rate_bp": 12500, "minutes": 270 },
+          { "kind": "overtime", "rate_bp": 15000, "minutes": 180 }
+        ],
+        "weeks": [ { "week_start": "2026-01-04", "worked_minutes": 2970, "gross_agorot": 312750 } ] }
+    ],
+    "combined": { "worked_minutes": 2970, "gross_agorot": 312750 }
+  }
+}

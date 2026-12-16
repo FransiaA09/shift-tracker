@@ -1,0 +1,35 @@
+# Rust
+target/
+
+# Web
+node_modules/
+apps/web/dist/
+coverage/
+playwright-report/
+test-results/
+
+# Local databases (SQLite and its -wal / -shm / -journal files)
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+
+# Secrets: runtime environment values only (rule 8)
+.env*
+!.env.example
+infra/secrets/
+*.pem
+*.key
+*.age
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Runtime env files for compose (T1.5). Only the *.env.example templates are committed.
+infra/*.env
+!infra/*.env.example
+
+# Backups (T2.7): encrypted files and age keys never enter the repo (*.age above).
+shift-backups/
+*age-identity*
+*backup-key*

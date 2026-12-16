@@ -1,0 +1,4 @@
+DROP INDEX IF EXISTS session_expires;
+DROP INDEX IF EXISTS session_user;
+DROP TABLE IF EXISTS session;
+DROP TABLE IF EXISTS user;

@@ -1,0 +1,25 @@
+{
+  "description": "Israel summer time starts Fri 27 Mar 2026 at 02:00 (clocks jump to 03:00). A 22:00-06:00 night shift lasts 7 real hours.",
+  "working": [
+    "Thu 26 Mar 22:00 +02:00 = 20:00 UTC; Fri 27 Mar 06:00 +03:00 = 03:00 UTC -> 420 min.",
+    "All minutes are in the local night window -> night day, standard 420 -> no overtime.",
+    "Rate 60 ILS/h -> 420 x 100 = 42000."
+  ],
+  "time_zone": "Asia/Jerusalem",
+  "from": "2026-03-01",
+  "to": "2026-03-31",
+  "workplaces": [
+    { "id": 3, "schedule_type": "shift_based", "week_type": "six_day",
+      "rates": [ { "from": "2025-01-01", "hourly_ils": "60" } ] }
+  ],
+  "shifts": [
+    { "workplace_id": 3, "start": "2026-03-26T22:00:00+02:00", "end": "2026-03-27T06:00:00+03:00", "break_minutes": 0 }
+  ],
+  "expected": {
+    "workplaces": [
+      { "workplace_id": 3, "worked_minutes": 420, "regular_minutes": 420, "gross_agorot": 42000,
+        "buckets": [ { "kind": "regular", "rate_bp": 10000, "minutes": 420 } ] }
+    ],
+    "combined": { "worked_minutes": 420, "gross_agorot": 42000 }
+  }
+}

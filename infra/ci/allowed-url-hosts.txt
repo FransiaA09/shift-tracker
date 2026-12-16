@@ -1,0 +1,6 @@
+# Hosts that may appear in absolute URLs inside apps/web/dist.
+# One host per line, then a reason. Adding a host needs a reason and qa-devops review.
+# These must be inert strings (namespaces, identifiers), never fetched at run time;
+# the Playwright network-interception test and the CSP enforce that separately.
+www.w3.org    XML/SVG/XHTML namespace URIs (http://www.w3.org/2000/svg), never fetched
+react.dev     React production error-message text; never fetched (owner decision 2026-12-16)
