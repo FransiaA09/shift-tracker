@@ -19,6 +19,7 @@
     "clock": { "title": "שעון" },
     "entry": { "title": "הזנת משמרות ידנית" },
     "calendar": { "title": "לוח חודשי" },
+    "week": { "title": "שבוע עבודה" },
     "workplaces": { "title": "מקומות עבודה" },
     "reports": { "title": "סיכומים" },
     "settings": { "title": "הגדרות" }
@@ -34,7 +35,9 @@
     "dismiss": "סגירה",
     "workplace": "מקום עבודה",
     "previous_month": "החודש הקודם",
-    "next_month": "החודש הבא"
+    "next_month": "החודש הבא",
+    "previous_week": "השבוע הקודם",
+    "next_week": "השבוע הבא"
   },
   "errors": {
     "offline": "אין חיבור לשרת. אפשר לנסות שוב מאוחר יותר.",
@@ -105,9 +108,13 @@
     "error_required": "יש למלא מקום עבודה, תאריך, שעת התחלה ושעת סיום.",
     "error_invalid_break": "ההפסקה צריכה להיות מספר שלם של דקות.",
     "error_break_too_long": "ההפסקה ארוכה מהמשמרת.",
+    "error_invalid_time": "יש להקליד שעה תקינה, למשל 8 או 0830 או 16:30.",
     "saved": "נשמר: {date}, {start}–{end}.",
     "queued": "נשמר במכשיר ויישלח כשהשרת יהיה זמין: {date}, {start}–{end}.",
     "rejected": "השרת דחה את המשמרת."
+  },
+  "time_field": {
+    "invalid": "שעה לא תקינה. אפשר להקליד 8, 830 או 16:30."
   },
   "entry": {
     "intro": "אחרי כל שמירה הטופס נשאר פתוח ועובר ליום הבא, כך שאפשר להזין חודש שלם מהמקלדת.",
@@ -119,7 +126,34 @@
     "add_shift": "הוספת משמרת",
     "edit_shift": "עריכת המשמרת {range}",
     "running": "פעילה",
-    "holidays_unavailable": "לא ניתן לטעון את החגים כרגע."
+    "holidays_unavailable": "לא ניתן לטעון את החגים כרגע.",
+    "week_chip": "שבוע",
+    "open_week": "פתיחת השבוע {range}",
+    "open_day_week": "לכל השבוע של היום הזה"
+  },
+  "week": {
+    "hebrew_start": "{hebrew} עד {hebrew_end}",
+    "summary_label": "סיכום השבוע",
+    "worked": "שעות עבודה",
+    "gross": "ברוטו משוער",
+    "estimate_note": "הערכה לפי השעות שנרשמו, לא סכום סופי.",
+    "overtime": "שעות נוספות {rate}",
+    "rest_day": "שעות במנוחה {rate}",
+    "rest_day_overtime": "שעות נוספות במנוחה {rate}",
+    "regular": "שעות רגילות",
+    "breakdown": "פירוט שעות",
+    "no_overtime": "אין שעות נוספות בשבוע זה.",
+    "by_workplace": "לפי מקום עבודה",
+    "totals_unavailable": "הסיכום מחושב בשרת ואינו זמין כרגע. המשמרות שמורות.",
+    "days_label": "ימי השבוע",
+    "day_gross": "ברוטו משוער ליום",
+    "no_shifts": "אין משמרות",
+    "add_on": "הוספת משמרת ב{date}",
+    "edit_shift": "עריכת המשמרת {range}",
+    "pending": "ממתין לשליחה",
+    "back_to_calendar": "חזרה ללוח",
+    "this_week": "השבוע הנוכחי",
+    "today": "היום"
   },
   "totals": {
     "view_label": "סוג תצוגה",
@@ -203,7 +237,8 @@
       "rest_ot_hint": "החלוקה בין שני התעריפים זהה לזו של יום חול.",
       "weekly_limit": "מכסת שעות שבועית (שעות)",
       "weekly_counts_all_hours": "כל שעות העבודה נספרות למכסה השבועית",
-      "ignore_night_day_standard": "במשמרת לילה חל התקן היומי הרגיל",
+      "night_standard": "שעות רגילות במשמרת לילה (לפני שעות נוספות)",
+      "night_standard_hint": "ריק = לפי החוק (7 שעות).",
       "error_incomplete": "יש להשלים את השדות החסרים: חלון מנוחה מלא (ימים ושעות), או תעריף ראשון ומספר שעות לפני תעריף שני."
     }
   },

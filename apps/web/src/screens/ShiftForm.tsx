@@ -1,7 +1,9 @@
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import type { Shift, ShiftInput, Workplace, WorkplaceId } from '../api/types';
 import { t } from '../i18n';
+import { TimeField } from '../components/TimeField';
 import { prefs } from '../lib/prefs';
+import { parseTimeText } from '../lib/timeInput';
 import { addDays, formatDuration, formatShortDate, jerusalemDate, jerusalemTime, minutesBetween, toIsoUtc, zonedToUtc } from '../lib/time';
 import { useServices } from '../services';
 import { WorkplaceSelect } from './WorkplaceSelect';
@@ -54,11 +56,25 @@ function toInstants(f: Fields): { start: Date; end: Date | null } {
   return { start, end: zonedToUtc(endDate, f.end) };
 }
 
-type FieldError = 'required' | 'break_too_long' | 'invalid_break';
+type FieldError = 'required' | 'break_too_long' | 'invalid_break' | 'invalid_time';
 
-function validate(f: Fields, allowOpen: boolean): FieldError | null {
-  if (f.workplaceId === null || f.date === '' || f.start === '' || (f.end === '' && !allowOpen)) {
+/** Typed times normalised to "HH:MM" ("8" -> "08:00"); null when a non-empty time cannot be read. */
+function normalise(f: Fields): Fields | null {
+  const start = f.start.trim() === '' ? '' : parseTimeText(f.start);
+  const end = f.end.trim() === '' ? '' : parseTimeText(f.end);
+  if (start === null || end === null) {
+    return null;
+  }
+  return { ...f, start, end };
+}
+
+function validate(raw: Fields, allowOpen: boolean): FieldError | null {
+  if (raw.workplaceId === null || raw.date === '' || raw.start.trim() === '' || (raw.end.trim() === '' && !allowOpen)) {
     return 'required';
+  }
+  const f = normalise(raw);
+  if (f === null) {
+    return 'invalid_time';
   }
   const breakMinutes = Number(f.breakMinutes === '' ? '0' : f.breakMinutes);
   if (!Number.isInteger(breakMinutes) || breakMinutes < 0) {
@@ -90,15 +106,16 @@ export function ShiftForm(props: ShiftFormProps) {
   };
 
   const preview = ((): string | null => {
-    if (validate(fields, allowOpen) !== null || fields.end === '') {
+    const f = normalise(fields);
+    if (f === null || validate(fields, allowOpen) !== null || f.end === '') {
       return null;
     }
-    const { start, end } = toInstants(fields);
+    const { start, end } = toInstants(f);
     if (end === null) {
       return null;
     }
-    const minutes = minutesBetween(start, end) - Number(fields.breakMinutes || '0');
-    const overnight = fields.end <= fields.start;
+    const minutes = minutesBetween(start, end) - Number(f.breakMinutes || '0');
+    const overnight = f.end <= f.start;
     return overnight ? t('shift_form.duration_overnight', { duration: formatDuration(minutes) }) : t('shift_form.duration', { duration: formatDuration(minutes) });
   })();
 
@@ -114,12 +131,14 @@ export function ShiftForm(props: ShiftFormProps) {
     event.preventDefault();
     const problem = validate(fields, allowOpen);
     setError(problem);
+    const normal = normalise(fields);
     const workplaceId = fields.workplaceId;
-    if (problem !== null || workplaceId === null) {
+    if (problem !== null || normal === null || workplaceId === null) {
       return;
     }
+    setFields(normal);
     setBusy(true);
-    const { start, end } = toInstants(fields);
+    const { start, end } = toInstants(normal);
     const shift: ShiftInput = {
       id: initial?.id ?? newId(),
       workplace_id: workplaceId,
@@ -133,7 +152,7 @@ export function ShiftForm(props: ShiftFormProps) {
     await outbox.enqueuePut(shift);
     const outcome = await outcomeOf(shift.id);
     setBusy(false);
-    const label = { date: formatShortDate(fields.date), start: fields.start, end: fields.end };
+    const label = { date: formatShortDate(normal.date), start: normal.start, end: normal.end };
     if (outcome === 'saved') {
       setStatus(t('shift_form.saved', label));
     } else if (outcome === 'queued') {
@@ -143,7 +162,7 @@ export function ShiftForm(props: ShiftFormProps) {
     }
     if (stayAfterSave && outcome !== 'rejected') {
       // Next shift: same workplace and hours, next day; focus back on the date.
-      setFields((prev) => ({ ...prev, date: addDays(prev.date, 1), note: '' }));
+      setFields((prev) => ({ ...prev, date: addDays(normal.date, 1), note: '' }));
       dateRef.current?.focus();
       dateRef.current?.select();
     }
@@ -187,32 +206,8 @@ export function ShiftForm(props: ShiftFormProps) {
             }}
           />
         </div>
-        <div className="field">
-          <label htmlFor={`${uid}-start`}>{t('shift_form.start')}</label>
-          <input
-            id={`${uid}-start`}
-            className="input"
-            type="time"
-            required
-            value={fields.start}
-            onChange={(e) => {
-              set('start')(e.target.value);
-            }}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor={`${uid}-end`}>{t('shift_form.end')}</label>
-          <input
-            id={`${uid}-end`}
-            className="input"
-            type="time"
-            required={!allowOpen}
-            value={fields.end}
-            onChange={(e) => {
-              set('end')(e.target.value);
-            }}
-          />
-        </div>
+        <TimeField id={`${uid}-start`} label={t('shift_form.start')} required value={fields.start} onChange={set('start')} />
+        <TimeField id={`${uid}-end`} label={t('shift_form.end')} required={!allowOpen} value={fields.end} onChange={set('end')} />
         <div className="field">
           <label htmlFor={`${uid}-break`}>{t('shift_form.break')}</label>
           <input
@@ -247,6 +242,7 @@ export function ShiftForm(props: ShiftFormProps) {
           {error === 'required' && t('shift_form.error_required')}
           {error === 'break_too_long' && t('shift_form.error_break_too_long')}
           {error === 'invalid_break' && t('shift_form.error_invalid_break')}
+          {error === 'invalid_time' && t('shift_form.error_invalid_time')}
         </p>
       )}
       <div className="button-row">

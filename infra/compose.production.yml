@@ -1,0 +1,98 @@
+# Production stack (T2.9, ADR-0002). Owner: qa-devops. Runbook: infra/runbook.md "Production deploy".
+# Same hardened api + web as infra/compose.staging.yml, but its own project (shift-production),
+# volume (shift-production_data, the backup default), env file and port. Deploy only through
+# infra/deploy.sh production (it builds the images from the commit, tags them with the short SHA,
+# takes a backup and rolls back automatically); manual rollback: infra/rollback.sh production [tag].
+#
+# Local check: http://127.0.0.1:8280 (bound to 127.0.0.1 only). Public access: Vercel -> tunnel.
+# Secrets come only from git-ignored env files next to this file (rule 8):
+#   infra/production.env             (copy of infra/production.env.example; its own origin secret)
+#   infra/tailscale-production.env   (copy of infra/tailscale.env.example; tunnel profile only)
+
+name: shift-production
+
+x-hardening: &hardening
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  api:
+    <<: *hardening
+    image: shift-tracker/api:${IMAGE_TAG:?IMAGE_TAG is set by infra/deploy.sh}
+    env_file:
+      - path: ${SHIFT_ENV_FILE:-./production.env}
+        required: true
+    environment:
+      SHIFT_API_BIND: "0.0.0.0:8080"
+      SHIFT_API_DATABASE_PATH: /data/shift.db
+    volumes:
+      - data:/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    networks: [backend]
+
+  # Local front (Caddy: static app + /api proxy with the origin secret). Used for the health check
+  # and smoke test; the public web app is served by Vercel.
+  web:
+    <<: *hardening
+    image: shift-tracker/web-staging:${IMAGE_TAG:?IMAGE_TAG is set by infra/deploy.sh}
+    env_file:
+      - path: ${SHIFT_ENV_FILE:-./production.env}
+        required: true
+    tmpfs:
+      - /config:rw,noexec,nosuid,nodev,size=1m,uid=65532,gid=65532,mode=0700
+      - /data:rw,noexec,nosuid,nodev,size=1m,uid=65532,gid=65532,mode=0700
+    ports:
+      - "127.0.0.1:${PRODUCTION_PORT:-8280}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend, front]
+
+  tunnel:
+    profiles: ["tunnel"]
+    image: docker.io/tailscale/tailscale:v1.104.7@sha256:72c1e19e0aedca96b8533bbb0b4368564410ff20b17e53b804eb6c1f04a31be4
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    env_file:
+      - path: ./tailscale-production.env
+        required: true
+    environment:
+      TS_HOSTNAME: st-prod
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_AUTH_ONCE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      - ./tailscale/serve-production.json:/config/serve.json:ro
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+      - /var/run/tailscale:rw,noexec,nosuid,nodev,size=1m
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend, front]
+
+networks:
+  backend:
+    internal: true
+  front: {}
+
+volumes:
+  data:
+  tailscale-state:

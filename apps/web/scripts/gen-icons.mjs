@@ -120,7 +120,7 @@ function renderSvg() {
     const x2 = 256 - r * Math.sin(half);
     return `<path d="M${x1.toFixed(2)} ${y1.toFixed(2)}A${r.toFixed(2)} ${r.toFixed(2)} 0 1 0 ${x2.toFixed(2)} ${y1.toFixed(2)}"/>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="102" fill="#0b5cad"/><g fill="none" stroke="#fff" stroke-width="${(STROKE * 512).toFixed(2)}">${arcs}</g></svg>\n`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="102" fill="#2a2475"/><g fill="none" stroke="#fff" stroke-width="${(STROKE * 512).toFixed(2)}">${arcs}</g></svg>\n`;
 }
 
 const outDir = fileURLToPath(new URL('../public/icons/', import.meta.url));

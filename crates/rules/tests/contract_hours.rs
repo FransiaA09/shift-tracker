@@ -204,3 +204,27 @@ fn contract_tiers_need_no_unverified_flag() {
     .expect("workdays");
     assert!(out.warnings.is_empty(), "{:?}", out.warnings);
 }
+
+#[test]
+fn night_overtime_threshold_is_per_workplace() {
+    // 22:00-06:00 on a weekday: a night work day.
+    let night = |standard: Option<i64>| {
+        let mut w = owner_workplace();
+        w.rest_window = None;
+        w.overrides.night_day_standard_minutes = standard;
+        compute_workdays(
+            &params_2026().expect("params"),
+            TZ,
+            &[w],
+            &[shift(TUE, 22, 9)],
+        )
+        .expect("workdays")
+        .days[0]
+            .buckets
+            .clone()
+    };
+    // Law: 7 h regular.
+    assert_eq!(night(None), vec![reg(420), ot(12_500, 120)]);
+    // Contract: 8 h regular before overtime.
+    assert_eq!(night(Some(480)), vec![reg(480), ot(12_500, 60)]);
+}

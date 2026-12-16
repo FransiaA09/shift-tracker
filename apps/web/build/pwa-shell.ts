@@ -27,8 +27,8 @@ export const CONTENT_SECURITY_POLICY = [
 ].join('; ');
 
 export const CSP_PLACEHOLDER = '<!--%CSP%-->';
-export const THEME_COLOR = '#0b5cad';
-export const BACKGROUND_COLOR = '#f5f6f8';
+export const THEME_COLOR = '#2a2475';
+export const BACKGROUND_COLOR = '#f5f1ea';
 export const SW_FILE_NAME = 'sw.js';
 const PRECACHE_TOKEN = '__PRECACHE_URLS__';
 const VERSION_TOKEN = '__CACHE_VERSION__';

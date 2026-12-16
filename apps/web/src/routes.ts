@@ -1,6 +1,6 @@
 import type { MessageKey } from './i18n';
 
-export type RouteId = 'clock' | 'calendar' | 'workplaces' | 'reports' | 'settings' | 'entry';
+export type RouteId = 'clock' | 'calendar' | 'workplaces' | 'reports' | 'settings' | 'entry' | 'week';
 
 export interface RouteDef {
   readonly id: RouteId;
@@ -21,7 +21,18 @@ export const ROUTES: readonly RouteDef[] = [
 /** Screens reached from inside other screens, not from the navigation bar. */
 export const INNER_ROUTES: readonly RouteDef[] = [
   { id: 'entry', hash: '#/entry', navLabel: 'nav.clock', title: 'screens.entry.title' },
+  { id: 'week', hash: '#/week', navLabel: 'nav.calendar', title: 'screens.week.title' },
 ];
+
+/** Hash of one week's screen; `sunday` is YYYY-MM-DD. */
+export function weekHash(sunday: string): string {
+  return `#/week/${sunday}`;
+}
+
+/** The path segment after the route id, e.g. "2026-12-13" in "#/week/2026-12-13"; '' when absent. */
+export function routeParam(hash: string): string {
+  return hash.replace(/^#\/?/, '').split('?')[0]?.split('/')[1] ?? '';
+}
 
 export const DEFAULT_ROUTE: RouteId = 'clock';
 
@@ -41,5 +52,8 @@ export function routeFromHash(hash: string): RouteDef {
 
 /** The navigation item to highlight: inner screens belong to the clock. */
 export function navRouteId(id: RouteId): RouteId {
-  return id === 'entry' ? 'clock' : id;
+  if (id === 'entry') {
+    return 'clock';
+  }
+  return id === 'week' ? 'calendar' : id;
 }

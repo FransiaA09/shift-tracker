@@ -32,7 +32,7 @@ export function workplaceFixture(patch: Partial<Workplace> = {}): Workplace {
     daily_standard_before_rest_minutes: null,
     rest_window: null,
     weekly_counts_all_hours: false,
-    ignore_night_day_standard: false,
+    night_day_standard_minutes: null,
     travel_enabled: false,
     travel_monthly_agorot: 0,
     ni_enabled: true,
@@ -58,6 +58,8 @@ export function createFakeServer(options: FakeServerOptions = {}) {
     deleted: new Set<string>(),
     holidays: [] as Holiday[],
     totals: null as MonthTotals | null,
+    /** Answer for `GET /api/totals?from&to` (month, from and to are filled in from the query). */
+    rangeTotals: null as Omit<MonthTotals, 'month'> | null,
     calls: [] as Call[],
     nextId: 1,
     /** Force the next responses for a path prefix to this status (e.g. 500). */
@@ -143,7 +145,7 @@ export function createFakeServer(options: FakeServerOptions = {}) {
         daily_standard_before_rest_minutes: null,
         rest_window: null,
         weekly_counts_all_hours: false,
-        ignore_night_day_standard: false,
+        night_day_standard_minutes: null,
         pay_rules: [],
         ...input,
         id: 100 + state.nextId++,
@@ -216,6 +218,18 @@ export function createFakeServer(options: FakeServerOptions = {}) {
     }
 
     if (method === 'GET' && path === '/api/totals') {
+      const from = query.get('from');
+      const to = query.get('to');
+      if (from !== null && to !== null) {
+        // Range form (e.g. one week): the fixture in state.rangeTotals, otherwise empty.
+        const base = state.rangeTotals ?? {
+          workplaces: [],
+          combined: { worked_minutes: 0, gross_agorot: 0, weeks: [] },
+          params_version: '2026.2',
+          unverified_params: [],
+        };
+        return json(200, { ...base, month: null, from, to });
+      }
       if (state.totals === null) {
         return json(200, {
           month: query.get('month') ?? '',

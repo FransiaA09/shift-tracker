@@ -39,3 +39,4 @@ Owner decisions still open: none blocking. Owner actions pending: create GitHub 
 - Open owner questions: when the weekly rest starts (default Saturday 00:00–24:00); rest-day overtime rate (to verify).
 - Next: owner tries the UI on staging/phone; T2.9 release; then G2.
 - Owner contract terms (D15) done end to end: engine options, migration 0006, API fields, workplace form section "תנאי שכר לפי חוזה". Owner's weekly example verified on staging (₪3,600.00 at ₪60/h). Open: night shifts 7 h or 8 h standard (`ignore_night_day_standard`).
+- Round 3: week view (#/week/…), typed TimeField (no time pickers), visual refresh (light/dark), night-shift overtime threshold per workplace (migration 0007), production stack + deploy/rollback scripts (rehearsed; unverified params = warning only). Owner rules: no push until the project ends; targeted tests, one full run before commit. Open: holiday pay rule at the owner's workplace.

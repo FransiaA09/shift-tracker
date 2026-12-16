@@ -14,6 +14,7 @@ import { ClockScreen } from './screens/ClockScreen';
 import { EntryScreen } from './screens/EntryScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TotalsScreen } from './screens/TotalsScreen';
+import { WeekScreen } from './screens/WeekScreen';
 import { WorkplacesScreen } from './screens/WorkplacesScreen';
 import { ServicesProvider, useOutbox, useServices, type Services } from './services';
 import type { InstallPromptStore } from './pwa/installPrompt';
@@ -121,6 +122,8 @@ function ScreenFor({ id, onSignedOut }: { readonly id: RouteId; readonly onSigne
       return <EntryScreen />;
     case 'calendar':
       return <CalendarScreen />;
+    case 'week':
+      return <WeekScreen />;
     case 'workplaces':
       return <WorkplacesScreen />;
     case 'reports':

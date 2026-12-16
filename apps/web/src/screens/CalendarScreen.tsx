@@ -5,7 +5,8 @@ import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
 import { t } from '../i18n';
 import { defaultWorkplaceId } from '../lib/prefs';
-import { formatDuration, formatLongDate, formatMonthTitle, hebrewDate, jerusalemDate, jerusalemTime, minutesBetween, monthGrid, monthOf, weekdayNames } from '../lib/time';
+import { addDays, formatDateRange, formatDuration, formatLongDate, formatMonthTitle, hebrewDate, jerusalemDate, jerusalemTime, minutesBetween, monthGrid, monthOf, weekday, weekdayNames, weekStartOf } from '../lib/time';
+import { weekHash } from '../routes';
 import { overlayPending } from '../offline/outbox';
 import { useOutbox, useServices } from '../services';
 import { useWorkplaces } from './ClockScreen';
@@ -73,6 +74,7 @@ export function CalendarScreen() {
 
       <div className="calendar">
         <div className="calendar-weekdays" aria-hidden="true">
+          <span className="calendar-weekday calendar-week-spacer" />
           {names.map((n) => (
             <span key={n.long} className="calendar-weekday">
               {n.narrow}
@@ -80,7 +82,7 @@ export function CalendarScreen() {
           ))}
         </div>
         <ol className="calendar-grid" aria-label={formatMonthTitle(month)}>
-          {grid.map((date) => {
+          {grid.flatMap((date) => {
             const dayShifts = shiftsOn(date);
             const holiday = holidayOn(date);
             const outside = monthOf(date) !== month;
@@ -92,7 +94,23 @@ export function CalendarScreen() {
             ]
               .filter((part) => part !== undefined)
               .join(', ');
-            return (
+            const weekLink =
+              weekday(date) === 0 ? (
+                <li key={`week-${date}`} className="calendar-week-cell">
+                  <a
+                    className="calendar-week-link"
+                    href={weekHash(date)}
+                    aria-label={t('calendar.open_week', { range: formatDateRange(date, addDays(date, 6)) })}
+                  >
+                    <span className="calendar-week-text">{t('calendar.week_chip')}</span>
+                    <svg className="calendar-week-icon" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M15 6l-6 6 6 6" />
+                    </svg>
+                  </a>
+                </li>
+              ) : null;
+            return [
+              weekLink,
               <li key={date} className="calendar-cell">
                 <button
                   type="button"
@@ -116,8 +134,8 @@ export function CalendarScreen() {
                     ))}
                   </span>
                 </button>
-              </li>
-            );
+              </li>,
+            ];
           })}
         </ol>
       </div>
@@ -170,6 +188,9 @@ function DayPanel({
         {hebrewDate(date)}
         {holiday !== undefined && ` · ${holiday.name_he}`}
       </p>
+      <a className="text-link" href={weekHash(weekStartOf(date))}>
+        {t('calendar.open_day_week')}
+      </a>
       {shifts.length === 0 && <p>{t('calendar.no_shifts')}</p>}
       <ul className="plain-list shift-list">
         {shifts.map((s) => {

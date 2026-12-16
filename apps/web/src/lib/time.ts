@@ -107,6 +107,16 @@ export function monthGrid(month: string): string[] {
   return days;
 }
 
+/** The Sunday that starts the week of a date (weeks start on Sunday). */
+export function weekStartOf(date: string): string {
+  return addDays(date, -weekday(date));
+}
+
+/** True for a real YYYY-MM-DD calendar date. */
+export function isIsoDate(text: string): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(text) && addDays(text, 0) === text;
+}
+
 /** Whole minutes between two instants. */
 export function minutesBetween(start: Date, end: Date): number {
   return Math.floor((end.getTime() - start.getTime()) / MINUTE_MS);
@@ -124,6 +134,23 @@ const shortDateFormat = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month
 const monthTitleFormat = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 const weekdayNarrowFormat = new Intl.DateTimeFormat('he-IL', { weekday: 'narrow', timeZone: 'UTC' });
 const weekdayLongFormat = new Intl.DateTimeFormat('he-IL', { weekday: 'long', timeZone: 'UTC' });
+
+const dayMonthFormat = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+const dayShortFormat = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric', timeZone: 'UTC' });
+
+/** A date range such as "13–19 בדצמבר 2026" (Intl collapses the shared month and year). */
+export function formatDateRange(from: string, to: string): string {
+  return dayMonthFormat.formatRange(noonUtc(from), noonUtc(to));
+}
+
+/** Day and month only, e.g. "13.12". */
+export function formatDayMonth(date: string): string {
+  return dayShortFormat.format(noonUtc(date));
+}
+
+export function weekdayLong(date: string): string {
+  return weekdayLongFormat.format(noonUtc(date));
+}
 
 /** Hebrew calendar date (D9), e.g. "6 בטבת". */
 export function hebrewDate(date: string): string {

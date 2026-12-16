@@ -150,7 +150,7 @@ async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>
         "SELECT id, schedule_type, week_days, daily_standard_minutes, \
          daily_standard_before_rest_minutes, rest_window_start_day, rest_window_start_minute, \
          rest_window_end_day, rest_window_end_minute, weekly_counts_all_hours, \
-         ignore_night_day_standard, archived_at IS NOT NULL AS archived \
+         night_day_standard_minutes, archived_at IS NOT NULL AS archived \
          FROM workplace ORDER BY id",
     )
     .fetch_all(&state.pool)
@@ -197,7 +197,7 @@ async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>
             daily_standard_before_rest_minutes: row
                 .try_get("daily_standard_before_rest_minutes")?,
             weekly_counts_all_hours: row.try_get("weekly_counts_all_hours")?,
-            ignore_night_day_standard: row.try_get("ignore_night_day_standard")?,
+            night_day_standard_minutes: row.try_get("night_day_standard_minutes")?,
             ..PayOverrides::default()
         };
         let mut tiers = Vec::new();

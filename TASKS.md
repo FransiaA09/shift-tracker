@@ -51,7 +51,7 @@ Paths with no owner yet (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `den
 | T2.6 | Gross totals per week, month and workplace; combined view | rules-engineer, frontend-engineer | T2.2 | Totals equal the owner's hand calculation for one real week | in-progress — engine, /api/totals and screen done; staging smoke matched a hand calc (₪975.00); owner real-week check pending |
 | T2.7 | Nightly encrypted backup and a restore drill | qa-devops | T1.5 | A restore into an empty environment reproduces the data (checksum match) | review — age-encrypted VACUUM INTO backup, 14 kept, drill PASS on scratch data (infra/backup/); systemd timer untested until owner installs |
 | T2.8 | Spike: Hebrew RTL PDF with an embedded font | backend-engineer | T1.2 | A sample page is checked visually and by text extraction: Hebrew order, shekel signs and numbers intact | done — Typst passes all 7 ADR-0005 checks; docs/spikes/t2.8-pdf/ |
-| T2.9 | Release 1 to production | qa-devops | T2.1–T2.8 | Deploy checklist passed; rollback rehearsed once | todo |
+| T2.9 | Release 1 to production | qa-devops | T2.1–T2.8 | Deploy checklist passed; rollback rehearsed once | in-progress — prod compose + deploy/rollback scripts done, rehearsal PASS (deploy, rollback, auto-rollback); first real deploy waits for owner accounts + backup key |
 
 **Gate G2:** owner uses Release 1 for one real week and the totals match their own calculation.
 

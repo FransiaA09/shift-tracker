@@ -127,6 +127,7 @@ describe('workplaces screen', () => {
     set(t('workplaces.contract.rest_ot_second'), '200');
     set(t('workplaces.contract.weekly_limit'), '42');
     fireEvent.click(screen.getByLabelText(t('workplaces.contract.weekly_counts_all_hours')));
+    set(t('workplaces.contract.night_standard'), '8');
     fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
     await screen.findByRole('heading', { name: 'Guard Co' });
 
@@ -134,7 +135,7 @@ describe('workplaces screen', () => {
     expect(created?.body).toMatchObject({
       rest_window: { start_day: 5, start_minute: 960, end_day: 0, end_minute: 240 },
       weekly_counts_all_hours: true,
-      ignore_night_day_standard: false,
+      night_day_standard_minutes: 480,
       pay_rules: [
         { kind: 'daily_overtime', after_minutes: 0, percent_bp: 12_500 },
         { kind: 'daily_overtime', after_minutes: 120, percent_bp: 15_000 },
@@ -160,7 +161,7 @@ describe('workplaces screen', () => {
         daily_standard_before_rest_minutes: 516,
         rest_window: { start_day: 5, start_minute: 960, end_day: 0, end_minute: 240 },
         weekly_counts_all_hours: true,
-        ignore_night_day_standard: true,
+        night_day_standard_minutes: 510,
         pay_rules: rules,
       }),
     );
@@ -171,7 +172,7 @@ describe('workplaces screen', () => {
     expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.rest_end_time')).value).toBe('04:00');
     expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.ot_second')).value).toBe('150');
     expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.weekly_limit')).value).toBe('42');
-    expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.ignore_night_day_standard')).checked).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>(t('workplaces.contract.night_standard')).value).toBe('8.5');
     fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
     await screen.findByRole('heading', { name: 'Alpha' });
     const put = server.state.calls.find((c) => c.method === 'PUT');
@@ -179,7 +180,7 @@ describe('workplaces screen', () => {
       daily_standard_before_rest_minutes: 516,
       rest_window: { start_day: 5, start_minute: 960, end_day: 0, end_minute: 240 },
       weekly_counts_all_hours: true,
-      ignore_night_day_standard: true,
+      night_day_standard_minutes: 510,
       pay_rules: rules,
     });
   });

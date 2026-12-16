@@ -22,7 +22,8 @@ export interface Workplace {
   /** Weekly rest window, local time; null = the whole Saturday. */
   readonly rest_window: RestWindow | null;
   readonly weekly_counts_all_hours: boolean;
-  readonly ignore_night_day_standard: boolean;
+  /** Regular minutes in a night shift before overtime; null = the law (7 h). */
+  readonly night_day_standard_minutes: number | null;
   readonly travel_enabled: boolean;
   readonly travel_monthly_agorot: number;
   readonly ni_enabled: boolean;
@@ -52,7 +53,7 @@ export interface PayRule {
   readonly percent_bp: number;
 }
 
-type ContractTermKeys = 'daily_standard_before_rest_minutes' | 'rest_window' | 'weekly_counts_all_hours' | 'ignore_night_day_standard' | 'pay_rules';
+type ContractTermKeys = 'daily_standard_before_rest_minutes' | 'rest_window' | 'weekly_counts_all_hours' | 'night_day_standard_minutes' | 'pay_rules';
 
 /** POST/PUT body: contract terms are optional (absent on PUT = keep; pay_rules present = replace all). */
 export type WorkplaceInput = Omit<Workplace, 'id' | 'archived' | 'current_rate_agorot' | 'below_minimum_wage' | ContractTermKeys> &
@@ -78,9 +79,22 @@ export interface Shift {
 
 export type ShiftInput = Omit<Shift, 'updated_at'>;
 
+export type BucketKind = 'overtime' | 'rest_day' | 'rest_day_overtime';
+
 export interface OvertimeBucket {
+  /** Absent in older fixtures; treat as 'overtime'. */
+  readonly kind?: BucketKind;
   readonly rate_bp: number;
   readonly minutes: number;
+}
+
+/** One local date of one workplace, as computed by the server. */
+export interface DayTotals {
+  readonly date: string;
+  readonly worked_minutes: number;
+  readonly gross_agorot: number;
+  readonly night_work?: boolean;
+  readonly hourly_rate_agorot?: number | null;
 }
 
 export interface WeekTotals {
@@ -96,6 +110,7 @@ export interface WorkplaceTotals {
   readonly overtime_minutes: readonly OvertimeBucket[];
   readonly gross_agorot: number;
   readonly weeks: readonly WeekTotals[];
+  readonly days?: readonly DayTotals[];
 }
 
 export interface MonthTotals {
@@ -105,6 +120,9 @@ export interface MonthTotals {
   readonly params_version: string;
   readonly unverified_params: readonly string[];
 }
+
+/** `GET /api/totals?from&to`: same shape as a month, with `month` null. */
+export type RangeTotals = Omit<MonthTotals, 'month'> & { readonly month: string | null; readonly from: string; readonly to: string };
 
 export interface Holiday {
   readonly date: string;

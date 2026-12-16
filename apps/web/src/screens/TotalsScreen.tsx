@@ -165,16 +165,21 @@ export function CombinedTotals({ totals, workplaces }: { readonly totals: MonthT
   return (
     <article className="card">
       <h3 className="card-title">{t('totals.combined_title', { month: formatMonthTitle(totals.month) })}</h3>
-      <dl className="stats">
-        <dt>{t('totals.worked')}</dt>
-        <dd>
-          <bdi>{formatDuration(totals.combined.worked_minutes)}</bdi>
-        </dd>
-        <dt>{t('totals.gross')}</dt>
-        <dd className="stat-strong">
-          <bdi>{formatAgorot(totals.combined.gross_agorot)}</bdi>
-        </dd>
-      </dl>
+      <div className="stat-cards">
+        <div className="stat-card stat-card-hours">
+          <p className="stat-label">{t('totals.worked')}</p>
+          <p className="stat-big">
+            <bdi>{formatDuration(totals.combined.worked_minutes)}</bdi>
+          </p>
+        </div>
+        <div className="stat-card stat-card-money">
+          <p className="stat-label">{t('totals.gross')}</p>
+          <p className="stat-big">
+            <bdi>{formatAgorot(totals.combined.gross_agorot)}</bdi>
+          </p>
+          <p className="stat-note">{t('week.estimate_note')}</p>
+        </div>
+      </div>
       {totals.workplaces.length > 1 && (
         <ul className="plain-list">
           {totals.workplaces.map((w) => {

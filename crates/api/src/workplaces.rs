@@ -163,7 +163,8 @@ pub struct Workplace {
     pub daily_standard_before_rest_minutes: Option<i64>,
     pub rest_window: Option<RestWindow>,
     pub weekly_counts_all_hours: bool,
-    pub ignore_night_day_standard: bool,
+    /// Regular minutes of a night shift before overtime; null = the law (7 h).
+    pub night_day_standard_minutes: Option<i64>,
     pub travel_enabled: bool,
     pub travel_monthly_agorot: i64,
     pub ni_enabled: bool,
@@ -195,8 +196,9 @@ pub struct WorkplaceInput {
     pub rest_window: Option<Option<RestWindow>>,
     #[serde(default)]
     pub weekly_counts_all_hours: Option<bool>,
-    #[serde(default)]
-    pub ignore_night_day_standard: Option<bool>,
+    #[serde(default, deserialize_with = "present")]
+    #[allow(clippy::option_option)]
+    pub night_day_standard_minutes: Option<Option<i64>>,
     pub travel_enabled: bool,
     #[serde(default)]
     pub travel_monthly_agorot: i64,
@@ -221,7 +223,8 @@ struct Valid {
     #[allow(clippy::option_option)]
     rest_window: Option<Option<RestWindow>>,
     weekly_counts_all_hours: Option<bool>,
-    ignore_night_day_standard: Option<bool>,
+    #[allow(clippy::option_option)]
+    night_day_standard_minutes: Option<Option<i64>>,
     travel_enabled: bool,
     travel_monthly_agorot: i64,
     ni_enabled: bool,
@@ -261,6 +264,13 @@ impl WorkplaceInput {
         }
         if self
             .daily_standard_before_rest_minutes
+            .flatten()
+            .is_some_and(|m| !(1..=1440).contains(&m))
+        {
+            return Err(ApiError::InvalidInput("invalid_daily_standard"));
+        }
+        if self
+            .night_day_standard_minutes
             .flatten()
             .is_some_and(|m| !(1..=1440).contains(&m))
         {
@@ -315,7 +325,7 @@ impl WorkplaceInput {
             daily_standard_before_rest_minutes: self.daily_standard_before_rest_minutes,
             rest_window: self.rest_window,
             weekly_counts_all_hours: self.weekly_counts_all_hours,
-            ignore_night_day_standard: self.ignore_night_day_standard,
+            night_day_standard_minutes: self.night_day_standard_minutes,
             travel_enabled: self.travel_enabled,
             travel_monthly_agorot: self.travel_monthly_agorot,
             ni_enabled: self.ni_enabled,
@@ -344,7 +354,7 @@ macro_rules! select_workplace {
         "SELECT w.id, w.name, w.colour, w.schedule_type, w.week_days, \
      w.start_date, w.daily_standard_minutes, w.daily_standard_before_rest_minutes, \
      w.rest_window_start_day, w.rest_window_start_minute, w.rest_window_end_day, \
-     w.rest_window_end_minute, w.weekly_counts_all_hours, w.ignore_night_day_standard, \
+     w.rest_window_end_minute, w.weekly_counts_all_hours, w.night_day_standard_minutes, \
      w.travel_enabled, w.travel_monthly_amount_agorot, \
      w.ni_enabled, w.health_enabled, w.archived_at IS NOT NULL AS archived, \
      (SELECT r.hourly_rate_agorot FROM rate_history r WHERE r.workplace_id = w.id \
@@ -385,7 +395,7 @@ fn from_row(row: &sqlx::sqlite::SqliteRow, today: Date) -> Result<Workplace, sql
         daily_standard_before_rest_minutes: row.try_get("daily_standard_before_rest_minutes")?,
         rest_window,
         weekly_counts_all_hours: row.try_get("weekly_counts_all_hours")?,
-        ignore_night_day_standard: row.try_get("ignore_night_day_standard")?,
+        night_day_standard_minutes: row.try_get("night_day_standard_minutes")?,
         travel_enabled: row.try_get("travel_enabled")?,
         travel_monthly_agorot: row.try_get("travel_monthly_amount_agorot")?,
         ni_enabled: row.try_get("ni_enabled")?,
@@ -507,7 +517,7 @@ async fn write_contract_terms(
          rest_window_end_day = CASE WHEN ?4 THEN rest_window_end_day ELSE ?7 END, \
          rest_window_end_minute = CASE WHEN ?4 THEN rest_window_end_minute ELSE ?8 END, \
          weekly_counts_all_hours = coalesce(?9, weekly_counts_all_hours), \
-         ignore_night_day_standard = coalesce(?10, ignore_night_day_standard) \
+         night_day_standard_minutes = CASE WHEN ?10 THEN night_day_standard_minutes ELSE ?11 END \
          WHERE id = ?1",
     )
     .bind(id)
@@ -519,7 +529,8 @@ async fn write_contract_terms(
     .bind(w.map(|w| w.end_day))
     .bind(w.map(|w| w.end_minute))
     .bind(v.weekly_counts_all_hours)
-    .bind(v.ignore_night_day_standard)
+    .bind(v.night_day_standard_minutes.is_none())
+    .bind(v.night_day_standard_minutes.flatten())
     .execute(&mut *conn)
     .await?;
     Ok(())

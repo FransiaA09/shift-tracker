@@ -1,4 +1,4 @@
-import type { Holiday, Me, MonthTotals, Rate, Shift, ShiftInput, Workplace, WorkplaceId, WorkplaceInput } from './types';
+import type { Holiday, Me, MonthTotals, RangeTotals, Rate, Shift, ShiftInput, Workplace, WorkplaceId, WorkplaceInput } from './types';
 
 /** An HTTP error response from the API (status >= 400), with the contract's error code when present. */
 export class ApiError extends Error {
@@ -92,6 +92,8 @@ export function createApi(fetchImpl: FetchLike) {
     openShift: () => json<Shift | null>('GET', '/api/shifts/open'),
 
     totals: (month: string) => json<MonthTotals>('GET', `/api/totals?month=${enc(month)}`),
+    /** Totals for any period, e.g. one Sunday..Saturday week (computed by the server, ADR-0004). */
+    totalsRange: (from: string, to: string) => json<RangeTotals>('GET', `/api/totals?from=${enc(from)}&to=${enc(to)}`),
     holidays: (year: number) => json<Holiday[]>('GET', `/api/holidays?year=${year}`),
   };
 }

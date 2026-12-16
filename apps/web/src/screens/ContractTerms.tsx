@@ -1,5 +1,7 @@
 import type { PayRule, PayRuleKind, RestWindow, Workplace, WorkplaceInput } from '../api/types';
+import { TimeField } from '../components/TimeField';
 import { t } from '../i18n';
+import { parseTimeText } from '../lib/timeInput';
 
 /**
  * Per-workplace contract pay terms (docs/api-contract.md, "Contract terms").
@@ -19,14 +21,14 @@ export interface ContractFields {
   restOtTier2: string;
   weeklyLimitHours: string;
   weeklyCountsAllHours: boolean;
-  ignoreNightDayStandard: boolean;
+  nightStandardHours: string;
 }
 
 /** Kinds edited by this form; other kinds (night, holiday) are kept unchanged on save. */
 const MANAGED: readonly PayRuleKind[] = ['daily_overtime', 'weekly_overtime', 'rest_day', 'rest_overtime'];
 
 type ContractInput = Required<
-  Pick<WorkplaceInput, 'daily_standard_before_rest_minutes' | 'rest_window' | 'weekly_counts_all_hours' | 'ignore_night_day_standard' | 'pay_rules'>
+  Pick<WorkplaceInput, 'daily_standard_before_rest_minutes' | 'rest_window' | 'weekly_counts_all_hours' | 'night_day_standard_minutes' | 'pay_rules'>
 >;
 
 export type ContractResult = { readonly ok: true; readonly value: ContractInput } | { readonly ok: false; readonly error: 'number' | 'incomplete' };
@@ -60,7 +62,7 @@ export function contractFieldsFrom(w: Workplace | undefined): ContractFields {
     restOtTier2: bpToText(rest[1]?.percent_bp),
     weeklyLimitHours: minutesToHours(rules.find((r) => r.kind === 'weekly_overtime')?.after_minutes),
     weeklyCountsAllHours: w?.weekly_counts_all_hours ?? false,
-    ignoreNightDayStandard: w?.ignore_night_day_standard ?? false,
+    nightStandardHours: minutesToHours(w?.night_day_standard_minutes),
   };
 }
 
@@ -100,13 +102,12 @@ function hours(text: string, max: number): number | null {
 }
 
 function timeToMinute(text: string): number {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim());
-  const h = Number(m?.[1]);
-  const min = Number(m?.[2]);
-  if (m === null || h > 23 || min > 59) {
+  const normal = parseTimeText(text);
+  if (normal === null) {
     throw new Invalid('number');
   }
-  return h * 60 + min;
+  const [h, min] = normal.split(':').map(Number);
+  return (h ?? 0) * 60 + (min ?? 0);
 }
 
 function restWindow(f: ContractFields): RestWindow | null {
@@ -171,7 +172,7 @@ export function contractInput(f: ContractFields, keep: readonly PayRule[], sixDa
         daily_standard_before_rest_minutes: sixDayWeek ? beforeRest : null,
         rest_window: restWindow(f),
         weekly_counts_all_hours: f.weeklyCountsAllHours,
-        ignore_night_day_standard: f.ignoreNightDayStandard,
+        night_day_standard_minutes: hours(f.nightStandardHours, 24),
         pay_rules: rules,
       },
     };
@@ -250,18 +251,14 @@ export function ContractTermsSection({
     </div>
   );
   const timeField = (name: 'restStartTime' | 'restEndTime', label: string) => (
-    <div className="field">
-      <label htmlFor={id(name)}>{label}</label>
-      <input
-        id={id(name)}
-        className="input"
-        type="time"
-        value={f[name]}
-        onChange={(e) => {
-          onChange({ [name]: e.target.value });
-        }}
-      />
-    </div>
+    <TimeField
+      id={id(name)}
+      label={label}
+      value={f[name]}
+      onChange={(value) => {
+        onChange({ [name]: value });
+      }}
+    />
   );
 
   return (
@@ -310,16 +307,8 @@ export function ContractTermsSection({
         />
         {t('workplaces.contract.weekly_counts_all_hours')}
       </label>
-      <label className="choice">
-        <input
-          type="checkbox"
-          checked={f.ignoreNightDayStandard}
-          onChange={(e) => {
-            onChange({ ignoreNightDayStandard: e.target.checked });
-          }}
-        />
-        {t('workplaces.contract.ignore_night_day_standard')}
-      </label>
+      {numberField('nightStandardHours', t('workplaces.contract.night_standard'), '0.1')}
+      <p className="hint">{t('workplaces.contract.night_standard_hint')}</p>
     </details>
   );
 }

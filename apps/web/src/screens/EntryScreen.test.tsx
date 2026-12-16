@@ -94,4 +94,43 @@ describe('manual entry and back-fill', () => {
     expect(screen.getByText(t('shift_form.error_break_too_long'))).toBeTruthy();
     expect(server.state.calls.some((c) => c.method === 'PUT')).toBe(false);
   });
+
+  it('types times as digits: "8" and "1630", normalised on blur and on submit; arrows step 15 minutes', async () => {
+    const server = createFakeServer();
+    server.state.workplaces.push(workplaceFixture());
+    await renderApp(server);
+    const start = await screen.findByLabelText<HTMLInputElement>(t('shift_form.start'));
+    const end = screen.getByLabelText<HTMLInputElement>(t('shift_form.end'));
+    expect(start.type).toBe('text');
+    expect(start.inputMode).toBe('numeric');
+    expect(start.getAttribute('dir')).toBe('ltr');
+    fill(t('shift_form.date'), '2026-11-04');
+    fill(t('shift_form.start'), '8');
+    fireEvent.blur(start);
+    expect(start.value).toBe('08:00');
+    fireEvent.keyDown(start, { key: 'ArrowUp' });
+    expect(start.value).toBe('08:15');
+    fireEvent.keyDown(start, { key: 'ArrowDown' });
+    expect(start.value).toBe('08:00');
+    // Submitted straight from the keyboard, without leaving the field first.
+    fill(t('shift_form.end'), '1630');
+    fireEvent.submit(formOf(end));
+    await screen.findByText(t('shift_form.saved', { date: formatShortDate('2026-11-04'), start: '08:00', end: '16:30' }));
+    expect([...server.state.shifts.values()][0]).toMatchObject({ start_utc: '2026-11-04T06:00:00Z', end_utc: '2026-11-04T14:30:00Z' });
+  });
+
+  it('flags a time it cannot read', async () => {
+    const server = createFakeServer();
+    server.state.workplaces.push(workplaceFixture());
+    await renderApp(server);
+    const start = await screen.findByLabelText<HTMLInputElement>(t('shift_form.start'));
+    fill(t('shift_form.start'), '2560');
+    fireEvent.blur(start);
+    expect(screen.getByText(t('time_field.invalid'))).toBeTruthy();
+    expect(start.getAttribute('aria-invalid')).toBe('true');
+    fill(t('shift_form.end'), '17');
+    fireEvent.submit(formOf(start));
+    expect(screen.getByText(t('shift_form.error_invalid_time'))).toBeTruthy();
+    expect(server.state.calls.some((c) => c.method === 'PUT')).toBe(false);
+  });
 });

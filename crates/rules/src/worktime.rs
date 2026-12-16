@@ -145,9 +145,9 @@ pub struct PayOverrides {
     /// minute is overtime, night days included. `false`: the law's model
     /// (only regular minutes count; step 6 of the module docs).
     pub weekly_counts_all_hours: bool,
-    /// Contract: the night work day standard (step 4) does not apply; a night
-    /// day uses the ordinary day standard.
-    pub ignore_night_day_standard: bool,
+    /// Contract: regular minutes of a night work day before overtime starts
+    /// (step 4). `None`: the law, `min(day standard, night_shift_full_day_minutes)`.
+    pub night_day_standard_minutes: Option<i64>,
 }
 
 /// An hourly rate in force from a local date (table `rate_history`).
@@ -214,6 +214,7 @@ impl WorkplaceRules {
             o.daily_standard_minutes,
             o.daily_standard_before_rest_minutes,
             o.weekly_standard_minutes,
+            o.night_day_standard_minutes,
         ]
         .into_iter()
         .flatten()
@@ -768,11 +769,12 @@ fn classify_day(
     let night_minutes: i64 = pieces.iter().filter(|p| p.night).map(|p| p.len).sum();
     let night_work = night_minutes >= hours.night_min_minutes_in_window;
     let o = &wp.overrides;
-    let night_rule = night_work && !o.ignore_night_day_standard;
 
     let mut standard = day_standard(hours, wp, date);
-    if night_rule {
-        standard = standard.min(hours.night_day_minutes);
+    if night_work {
+        standard = o
+            .night_day_standard_minutes
+            .unwrap_or_else(|| standard.min(hours.night_day_minutes));
     }
     let weekly = o
         .weekly_standard_minutes
@@ -782,7 +784,7 @@ fn classify_day(
     } else {
         week.regular_minutes
     };
-    let quota = if night_rule && !o.weekly_counts_all_hours {
+    let quota = if night_work && !o.weekly_counts_all_hours {
         standard
     } else {
         standard.min((weekly - counted).max(0))

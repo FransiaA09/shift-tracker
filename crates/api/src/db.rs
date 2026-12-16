@@ -39,6 +39,7 @@ pub const MIGRATIONS: &[EmbeddedMigration] = &[
     migration!(4, "0004_tax_and_snapshot"),
     migration!(5, "0005_audit_log"),
     migration!(6, "0006_contract_terms"),
+    migration!(7, "0007_night_day_standard"),
 ];
 
 /// Builds the sqlx migrator from [`MIGRATIONS`].

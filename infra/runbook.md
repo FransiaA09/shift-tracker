@@ -1,4 +1,4 @@
-# Runbook (staging)
+# Runbook (staging and production)
 
 Run from the repo root. Shortcut: `C="docker compose -f infra/compose.staging.yml"`
 
@@ -42,8 +42,54 @@ count per table match the manifest written at backup time).
 Real restore: `$C stop api`, then
 `infra/backup/restore.sh ~/shift-backups/staging/<file>.tar.age <key file> shift-staging_data force`, then `$C start api`.
 
+## Production deploy (T2.9)
+Stack: `infra/compose.production.yml`, project `shift-production`, volume `shift-production_data`,
+local port http://127.0.0.1:8280, tunnel machine `st-prod`. Never `docker compose ... down -v` on it.
+
+Once: `cp infra/production.env.example infra/production.env` and put a NEW origin secret in it
+(same command as staging step 1, different value).
+
+Deploy: commit first, then `infra/deploy.sh production` (staging: `infra/deploy.sh staging`). The script:
+refuses a dirty tree and lists (warning only) any parameter in `crates/rules/params/` that is not `verified`;
+takes an encrypted backup (skipped with a WARNING until the backup key is set up); builds the images
+from the commit (`git archive`, local edits never enter) tagged with the short SHA; starts them and
+waits for `/api/health`; on failure rolls back to the previous tag by itself. Deployed tags are
+listed in `~/.local/state/shift-tracker/shift-production.deploys`.
+
+Checklist (every deploy):
+- [ ] Changes committed; tests of what changed pass (CI green once the repo runs CI).
+- [ ] Deployed to staging first and tried there.
+- [ ] Backup line printed by the script ("backup written: ..."), not "backup SKIPPED".
+- [ ] "health OK ... tag <sha>" printed.
+- [ ] Login works on the phone (through Vercel).
+- [ ] Totals screen loads and shows the expected month.
+
+First production start, once: `docker compose -p shift-production exec api shift-api user create`
+(password typed on the terminal; write the recovery phrase on paper). Then the tunnel:
+`cp infra/tailscale.env.example infra/tailscale-production.env` (new one-off key), and
+`IMAGE_TAG=<current tag> docker compose -f infra/compose.production.yml --profile tunnel up -d tunnel`.
+Vercel production project: as staging, with `infra/vercel/vercel.production.json.template` and the
+production `ORIGIN_SECRET`.
+
 ## Rollback
-`docker tag shift-tracker/api:local shift-tracker/api:prev` (same for web-staging) before a rebuild; roll back with `IMAGE_TAG=prev $C up -d --no-build`.
+- Automatic: `deploy.sh` returns to the previous tag when the new one is not healthy.
+- Manual: `infra/rollback.sh production` (previous tag) or `infra/rollback.sh production <tag>`
+  (`docker image ls shift-tracker/api` lists the tags). Takes a backup first, no rebuild.
+- If the bad release added a database migration, the old image refuses the newer schema
+  (inference from sqlx's default; not tried yet). Then: `docker compose -p shift-production stop api`,
+  `infra/backup/restore.sh <backup taken just before that deploy> <key file> shift-production_data force`,
+  then `infra/rollback.sh production <old tag>`.
+- Rehearsed 2026-12-16 on a throwaway project: deploy A, deploy B, rollback to A, and a broken
+  tag rolled back automatically; health OK each step.
+
+## Still needed from the owner
+1. Tailscale account (steps above) and a one-off auth key for `st-prod`.
+2. Vercel account and production project (`ORIGIN_SECRET` = value in `infra/production.env`).
+3. Backup key on a USB stick + `~/.config/shift-tracker/backup-recipient.txt` (section "Backup"),
+   then `infra/backup/install-timer.sh production`.
+4. Create the production user (above) and keep the recovery phrase on paper.
+5. Six parameters are not `verified` yet; `deploy.sh production` lists them as a warning and the
+   app flags any total that uses one (light process, D14). Verify them at the yearly params review.
 
 ## Owner setup: Tailscale
 1. Sign up at https://login.tailscale.com (free).

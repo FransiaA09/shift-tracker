@@ -942,7 +942,10 @@ async fn contract_terms_reach_the_engine() {
     assert_eq!(created["rest_window"]["end_minute"], 240);
     assert_eq!(created["daily_standard_before_rest_minutes"], 480);
     assert_eq!(created["weekly_counts_all_hours"], true);
-    assert_eq!(created["ignore_night_day_standard"], false);
+    assert_eq!(
+        created["night_day_standard_minutes"],
+        serde_json::Value::Null
+    );
     assert_eq!(created["pay_rules"].as_array().unwrap().len(), 2);
 
     // PUT without the contract fields keeps them; a bad window or tier order is refused.
