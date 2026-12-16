@@ -155,7 +155,7 @@ export function createFakeServer(options: FakeServerOptions = {}) {
       state.workplaces.push(created);
       return json(200, view(created));
     }
-    const wp = /^\/api\/workplaces\/([^/]+)(\/archive|\/rates)?$/.exec(path);
+    const wp = /^\/api\/workplaces\/([^/]+)(\/archive|\/rates)?(?:\/([^/]+))?$/.exec(path);
     if (wp !== null) {
       const id = Number(wp[1]);
       const index = state.workplaces.findIndex((w) => w.id === id);
@@ -166,6 +166,20 @@ export function createFakeServer(options: FakeServerOptions = {}) {
       if (wp[2] === '/archive') {
         state.workplaces[index] = { ...existing, archived: true };
         return empty();
+      }
+      if (wp[2] === '/rates' && wp[3] !== undefined) {
+        const from = decodeURIComponent(wp[3]);
+        const list = state.rates.get(id) ?? [];
+        if (!list.some((r) => r.effective_from === from)) {
+          return error(404, 'rate_not_found');
+        }
+        if (method === 'DELETE') {
+          state.rates.set(id, list.filter((r) => r.effective_from !== from));
+          return empty();
+        }
+        const { hourly_rate_agorot } = body as { hourly_rate_agorot: number };
+        state.rates.set(id, list.map((r) => (r.effective_from === from ? { ...r, hourly_rate_agorot } : r)));
+        return json(200, view(existing));
       }
       if (wp[2] === '/rates') {
         if (method === 'GET') {

@@ -195,4 +195,44 @@ describe('workplaces screen', () => {
     expect(await screen.findByText(t('workplaces.contract.error_incomplete'))).toBeTruthy();
     expect(server.state.calls.some((c) => c.method === 'POST' && c.path === '/api/workplaces')).toBe(false);
   });
+  it('changes the hourly rate from the edit form, from a chosen date', async () => {
+    const server = createFakeServer();
+    server.state.workplaces.push(workplaceFixture());
+    server.state.rates.set(1, [{ effective_from: '2025-01-01', hourly_rate_agorot: 5000 }]);
+    await renderApp(server);
+    fireEvent.click(await screen.findByRole('button', { name: t('common.edit') }));
+    const rate = screen.getByLabelText<HTMLInputElement>(t('workplaces.hourly_rate'));
+    expect(rate.value).toBe('50.00');
+    fireEvent.change(rate, { target: { value: '55.5' } });
+    fireEvent.change(screen.getByLabelText(t('workplaces.rate_from')), { target: { value: '2026-12-01' } });
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    await waitFor(() => {
+      expect(server.state.rates.get(1)).toContainEqual({ effective_from: '2026-12-01', hourly_rate_agorot: 5550 });
+    });
+  });
+
+  it('edits and deletes a rate in the history', async () => {
+    const server = createFakeServer();
+    server.state.workplaces.push(workplaceFixture());
+    server.state.rates.set(1, [
+      { effective_from: '2025-01-01', hourly_rate_agorot: 5000 },
+      { effective_from: '2026-01-01', hourly_rate_agorot: 5200 },
+    ]);
+    await renderApp(server);
+    fireEvent.click(await screen.findByRole('button', { name: t('workplaces.rates') }));
+    await screen.findByRole('table');
+    // Newest first: the first edit button is the 2026 row.
+    const [editNewest] = screen.getAllByRole('button', { name: t('common.edit') });
+    if (editNewest === undefined) throw new Error('no edit button');
+    fireEvent.click(editNewest);
+    fireEvent.change(screen.getByDisplayValue('52.00'), { target: { value: '53' } });
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    await screen.findByText(t('workplaces.rate_saved'));
+    expect(server.state.rates.get(1)).toContainEqual({ effective_from: '2026-01-01', hourly_rate_agorot: 5300 });
+    const deleteOldest = screen.getAllByRole('button', { name: t('common.delete') })[1];
+    if (deleteOldest === undefined) throw new Error('no delete button');
+    fireEvent.click(deleteOldest);
+    await screen.findByText(t('workplaces.rate_deleted'));
+    expect(server.state.rates.get(1)).toEqual([{ effective_from: '2026-01-01', hourly_rate_agorot: 5300 }]);
+  });
 });

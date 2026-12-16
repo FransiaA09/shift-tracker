@@ -1,42 +1,46 @@
-# Session handoff — 2026-12-16 (updated end of build session 2)
+# Session handoff — 2026-12-16 (end of build session 2)
 
-Read this first in the next session, then `CLAUDE.md`, `TASKS.md`, `docs/DECISIONS.md` (D1–D14), `docs/RULES.md` (light), `docs/api-contract.md`.
+Read this first in the next session, then `CLAUDE.md`, `TASKS.md`, `docs/DECISIONS.md` (D1–D16), `docs/RULES.md`, `docs/api-contract.md`.
 
-## How the owner wants to work (important)
-- **Light process (D14):** private hobby app, not max-security. No per-dependency research or write-ups, short reports, decide small things yourself. Only gates **G2** (Release 1) and **G4** (Release 2) stop for the owner.
-- Ask only about things that change app behaviour or need the owner's action. Don't ask about naming, wording style, or minor hardening.
-- Tax/labour numbers stay in `crates/rules/params/2026.json` with sources, and the maths stays tested.
+## How the owner wants to work
+- **Light process (D14):** private hobby app. Decide small things yourself, keep reports short. Only gates **G2** and **G4** stop for the owner. Ask only about app behaviour or owner actions.
+- **Never push to GitHub until the owner says the project is finished.** Commit locally at the end of each round. Remote: `origin` = github.com/FransiaA09/shift-tracker (private); local identity is set for this repo only.
+- **Testing:** while working, run only the tests for what changed. Run the full suite once, right before a commit. Give delegated agents the same instruction.
+- Agents are slow: do small or focused pieces directly; delegate big pieces and run them in parallel only when their paths don't overlap.
+- Write to the owner in Hebrew when they write in Hebrew.
+- Tax/labour numbers live only in `crates/rules/params/2026.json`. Contract terms are per-workplace data the owner enters.
 
-## State
-| Area | State |
+## Done this session (7 local commits on `main`, none pushed)
+| Area | Result |
 | --- | --- |
-| Phase 0 | Done. G0 approved. ADRs 0001–0006 accepted. Params v2026.2 (61 verified, 6 unverified listed in the file; conflict C9 open, settle at T4.1). |
-| T1.1 workspace + CI | Done locally (Rust 1.100.1 via rustup, D10; `source ~/.cargo/env`). CI workflow written, never run: waits for the owner's private GitHub repo **`shift-tracker`** (D13). No commits yet — make the first commit when the repo exists; ask before pushing. |
-| T1.2 schema | Done: 5 reversible migrations, 15 STRICT tables, invariants tested. |
-| T1.3 login | **Interrupted mid-work.** Files exist in `crates/api/src/auth/` (account, handlers, password, phrase, session, token) but are **not wired** into `lib.rs`/routes yet. The agent was switching to the light scope (removing throttle migration, origin-secret config, utoipa). Next: finish light T1.3 per `docs/api-contract.md` (login/logout/logout-all/me/change-password/recover + CLI `user create` / `reset-password`), basic tests. Review those files before trusting them (the agent stopped before its own review). |
-| T1.4 web shell | Done: Hebrew RTL PWA shell, 69 tests, builds. |
-| T1.5 staging | Done locally: `docker compose -f infra/compose.staging.yml up -d --build` → http://127.0.0.1:8180. **Stopped** at handoff. Rebuild after T1.3. Tailscale + Vercel steps for the owner are in `infra/runbook.md`. Caddy adds an `x-origin-secret` header; the light API may ignore it. |
-| T2.2 + T2.6 rules | **Interrupted at start.** Only change: `jiff =1.0.3` added to `crates/rules/Cargo.toml` (unused → build warning). Restart the hours engine + gross totals task. |
-| Frontend R1 screens | **Interrupted at start**, no files written. Restart: login/recover, workplaces, clock (3-s hold, fingerprint SVG, offline IndexedDB queue), manual entry, calendar (Hebrew date), totals — against `docs/api-contract.md`. |
-| Backend R1 endpoints | Not started: workplaces, rates, shifts (idempotent PUT, 409 on second open shift), totals (calls crates/rules), holidays. |
+| T1.3 login | Light scope wired: Argon2id, hashed session tokens and recovery phrase, 5-fail lockout, CLI `user create` / `reset-password` (needs a TTY: `docker compose … exec -it api shift-api …`). |
+| T2.2 + T2.6 engine | Hours engine: tiers, night days, midnight crossing, both clock changes, rest window; gross totals per day, week, month and workplace (integer agorot). |
+| R1 API | Workplaces (archive/unarchive), rates (POST/PATCH/DELETE), shifts (idempotent PUT, 409 second open shift, 410 deleted), holidays 2026–2027, totals by month or from/to, minimum wage. |
+| R1 web | Login/recover, settings, workplaces, clock (3 s hold, offline queue), manual back-fill, calendar with Hebrew date, totals, **week view** `#/week/YYYY-MM-DD` with server totals and inline editing, typed `TimeField` (no time pickers), **visual refresh** (light/dark), rate editing in the workplace form and history. |
+| D15 owner contract | Per-workplace terms: rest window (owner: Fri 16:00 → Sun 04:00), 175/200 % overtime in the rest window, 42 h week counting every hour, Friday standard, **night-shift overtime threshold per workplace** (`night_day_standard_minutes`, migrations 0006–0007). The owner's examples are tests (`crates/rules/tests/contract_hours.rs`). |
+| D16 holidays | Holidays paid like the weekend window: eve at the window start (16:00) to the window end (04:00) after the holiday. Rosh Hashana and Pesach count as two days; Chanukah and other observances pay 100 %; Yom Kippur is an ordinary holiday; overlap with Shabbat stays 150 %. |
+| T2.7 backup | age-encrypted `VACUUM INTO` snapshots, 14 kept, restore drill PASS on scratch data (`infra/backup/`). |
+| T2.8 PDF spike | Typst passes all 7 ADR-0005 checks (`docs/spikes/t2.8-pdf/`). Note: wrap numbers in LTR boxes. |
+| T2.9 prep | `infra/compose.production.yml`, `deploy.sh` (backup first, build from the commit, auto-rollback), `rollback.sh`; rehearsed. Unverified parameters only produce a warning (D14). |
 
-## Last verified (at handoff)
-`cargo build --workspace --all-targets` OK (1 warning: unused `jiff`); `cargo test --workspace`: 54 passed; web `pnpm typecheck` OK.
+Last full run: Rust **121 passed** (fmt, clippy, deny, audit clean); web **180 passed**, lint, typecheck and build OK. Staging was rebuilt and API smoke-tested: hand calculations matched (₪975.00; owner's weekly example ₪3,600.00).
 
-## Next steps (suggested order, run in parallel where possible)
-1. Finish light T1.3 (backend) · restart T2.2/T2.6 (rules) · restart frontend R1 screens.
-2. Backend R1 endpoints (workplaces, shifts, totals, holidays).
-3. Rebuild staging, smoke test end to end, then T2.7 backup (simple), T2.8 PDF spike (Typst first), T2.9.
-4. Gate **G2**: owner uses Release 1 for a week.
+## Left to do
+**Waiting for the owner (questions):**
+1. Is Yom Ha'atzmaut paid as a holiday (currently: yes)?
+2. Is the seventh day of Pesach one day, like Shavuot (currently: yes)?
 
-Owner decisions still open: none blocking. Owner actions pending: create GitHub repo `shift-tracker`; later Tailscale + Vercel accounts.
+**Owner actions:**
+- Open http://127.0.0.1:8180 with **Ctrl+Shift+R** (the service worker caches old builds) and try the new design, the week view and the time fields. Test login: `smoke` / password in the session scratchpad (throwaway account); create a real account with `docker compose -f infra/compose.staging.yml exec -it api shift-api user create <name>`. Staging holds smoke test data and can be wiped on request.
+- In the workplace's "תנאי שכר לפי חוזה" section enter the contract: window Fri 16:00 → Sun 04:00, 125/150 split after 2 h, rest 150, rest overtime 175/200, 42 h, every hour counted, day before rest = 8 h, night hours as the workplace pays.
+- Before production: Tailscale + Vercel accounts, backup key on USB plus `~/.config/shift-tracker/backup-recipient.txt`, then `infra/backup/install-timer.sh production`, and create the production user (`infra/runbook.md`).
 
-## Update — build session 2 (2026-12-16)
-- Remote: `origin` = github.com/FransiaA09/shift-tracker (private). Commits `6187f5b`, `cbfb3d7` on `main`, **not pushed yet** (ask owner).
-- Done: T1.3 light login; T2.2 hours engine; T2.6 engine + `/api/totals` + screen; R1 endpoints (workplaces, rates, shifts, holidays, minimum wage); R1 screens; T2.7 backup (review); T2.8 PDF spike (Typst passes, `docs/spikes/t2.8-pdf/`).
-- Verified: 109 Rust tests, 133 web tests, fmt/clippy/deny/audit, lint/typecheck/build. Staging rebuilt; API smoke matched a hand calculation (₪975.00).
-- Staging holds a throwaway user `smoke` and test data from the smoke run.
-- Open owner questions: when the weekly rest starts (default Saturday 00:00–24:00); rest-day overtime rate (to verify).
-- Next: owner tries the UI on staging/phone; T2.9 release; then G2.
-- Owner contract terms (D15) done end to end: engine options, migration 0006, API fields, workplace form section "תנאי שכר לפי חוזה". Owner's weekly example verified on staging (₪3,600.00 at ₪60/h). Open: night shifts 7 h or 8 h standard (`ignore_night_day_standard`).
-- Round 3: week view (#/week/…), typed TimeField (no time pickers), visual refresh (light/dark), night-shift overtime threshold per workplace (migration 0007), production stack + deploy/rollback scripts (rehearsed; unverified params = warning only). Owner rules: no push until the project ends; targeted tests, one full run before commit. Open: holiday pay rule at the owner's workplace.
+**Next work (in order):**
+1. Act on the owner's feedback after their staging tryout. Check on a real Android phone: calendar width with the week column, dark mode, the clock hold.
+2. First real production deploy (`infra/deploy.sh production`) once the accounts exist; then T2.9 done.
+3. **Gate G2:** the owner uses Release 1 for one real week and compares totals with their own calculation (T2.6 "done when").
+4. After G2, Phase 3: T3.1 tax engine (brackets, surtax, credit points), T3.2 Bituach Leumi and health tax, travel, bonuses, T3.3–T3.5.
+5. Phase 4: leave ledger (T4.1, conflict C9), monthly close and snapshot (T4.2), Hebrew PDF from the snapshot with Typst (T4.3), dashboard, yearly view and export; gate G4.
+6. Phase 5–6: e2e suite, accessibility, security review, Hebrew copy review, cut-over; **push to GitHub only at the end**, after which CI runs for the first time (T1.1 evidence).
+
+**Known gaps:** no `api/openapi.json` (web types written by hand); a rollback across a migration needs the pre-deploy backup restored; the systemd backup timer is untested until the owner installs it; holidays exist only for 2026–2027; overlapping shifts are a warning, not refused.

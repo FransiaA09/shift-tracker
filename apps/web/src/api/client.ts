@@ -85,6 +85,9 @@ export function createApi(fetchImpl: FetchLike) {
     archiveWorkplace: (id: WorkplaceId) => empty('POST', `/api/workplaces/${id}/archive`),
     listRates: (id: WorkplaceId) => json<Rate[]>('GET', `/api/workplaces/${id}/rates`),
     addRate: (id: WorkplaceId, rate: Rate) => json<Workplace>('POST', `/api/workplaces/${id}/rates`, rate),
+    updateRate: (id: WorkplaceId, effectiveFrom: string, hourly_rate_agorot: number) =>
+      json<Workplace>('PATCH', `/api/workplaces/${id}/rates/${enc(effectiveFrom)}`, { hourly_rate_agorot }),
+    deleteRate: (id: WorkplaceId, effectiveFrom: string) => empty('DELETE', `/api/workplaces/${id}/rates/${enc(effectiveFrom)}`),
 
     putShift: (shift: ShiftInput) => json<Shift>('PUT', `/api/shifts/${enc(shift.id)}`, shift),
     deleteShift: (id: string) => empty('DELETE', `/api/shifts/${enc(id)}`),

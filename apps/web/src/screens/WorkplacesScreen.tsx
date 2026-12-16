@@ -200,6 +200,13 @@ interface FormFields {
   niEnabled: boolean;
   healthEnabled: boolean;
   rate: string;
+  /** Edit mode: from which date a changed hourly rate applies. */
+  rateFrom: string;
+}
+
+function rateChanged(text: string, current: number | null): boolean {
+  const parsed = text.trim() === '' ? null : parseShekelsToAgorot(text);
+  return parsed !== null && parsed !== current;
 }
 
 function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; readonly onDone: () => void }) {
@@ -216,7 +223,8 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
     travelMonthly: initial === undefined ? '' : agorotToInput(initial.travel_monthly_agorot),
     niEnabled: initial?.ni_enabled ?? true,
     healthEnabled: initial?.health_enabled ?? true,
-    rate: '',
+    rate: initial?.current_rate_agorot == null ? '' : agorotToInput(initial.current_rate_agorot),
+    rateFrom: jerusalemDate(new Date(now())),
   }));
   const [contract, setContract] = useState<ContractFields>(() => contractFieldsFrom(initial));
   const [error, setError] = useState<string | null>(null);
@@ -266,6 +274,10 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
         }
       } else {
         await api.updateWorkplace(initial.id, input);
+        if (rate !== null && rate !== initial.current_rate_agorot) {
+          // A rate change is a new row in the history, from the chosen date (same date = replace).
+          await api.addRate(initial.id, { effective_from: f.rateFrom, hourly_rate_agorot: rate });
+        }
       }
       onDone();
     } catch (e) {
@@ -382,9 +394,9 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
           setContract((prev) => ({ ...prev, ...p }));
         }}
       />
-      {initial === undefined && (
+      <div className="field-row">
         <div className="field">
-          <label htmlFor={id('rate')}>{t('workplaces.initial_rate')}</label>
+          <label htmlFor={id('rate')}>{initial === undefined ? t('workplaces.initial_rate') : t('workplaces.hourly_rate')}</label>
           <input
             id={id('rate')}
             className="input input-narrow"
@@ -396,7 +408,21 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
             }}
           />
         </div>
-      )}
+        {initial !== undefined && rateChanged(f.rate, initial.current_rate_agorot) && (
+          <div className="field">
+            <label htmlFor={id('rate-from')}>{t('workplaces.rate_from')}</label>
+            <input
+              id={id('rate-from')}
+              className="input"
+              type="date"
+              value={f.rateFrom}
+              onChange={(e) => {
+                patch({ rateFrom: e.target.value });
+              }}
+            />
+          </div>
+        )}
+      </div>
       <label className="choice">
         <input
           type="checkbox"
@@ -468,6 +494,40 @@ function RatesPanel({ workplace, onDone }: { readonly workplace: Workplace; read
   const [amount, setAmount] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [belowMinimum, setBelowMinimum] = useState(workplace.below_minimum_wage === true);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [editAmount, setEditAmount] = useState('');
+
+  const refresh = async (text: string): Promise<void> => {
+    setMessage(text);
+    rates.reload();
+    // The minimum-wage flag is computed by the server; refresh it.
+    const fresh = (await api.listWorkplaces()).find((w) => w.id === workplace.id);
+    setBelowMinimum(fresh?.below_minimum_wage === true);
+  };
+
+  const saveEdit = async (effectiveFrom: string): Promise<void> => {
+    const agorot = parseShekelsToAgorot(editAmount);
+    if (agorot === null || agorot === 0) {
+      setMessage(t('workplaces.error_number'));
+      return;
+    }
+    try {
+      await api.updateRate(workplace.id, effectiveFrom, agorot);
+      setEditing(null);
+      await refresh(t('workplaces.rate_saved'));
+    } catch (e) {
+      setMessage(errorMessage(e));
+    }
+  };
+
+  const remove = async (effectiveFrom: string): Promise<void> => {
+    try {
+      await api.deleteRate(workplace.id, effectiveFrom);
+      await refresh(t('workplaces.rate_deleted'));
+    } catch (e) {
+      setMessage(errorMessage(e));
+    }
+  };
 
   const submit = async (event: SyntheticEvent): Promise<void> => {
     event.preventDefault();
@@ -479,11 +539,7 @@ function RatesPanel({ workplace, onDone }: { readonly workplace: Workplace; read
     try {
       await api.addRate(workplace.id, { effective_from: from, hourly_rate_agorot: agorot });
       setAmount('');
-      setMessage(t('workplaces.rate_added'));
-      rates.reload();
-      // The minimum-wage flag is computed by the server; refresh it.
-      const fresh = (await api.listWorkplaces()).find((w) => w.id === workplace.id);
-      setBelowMinimum(fresh?.below_minimum_wage === true);
+      await refresh(t('workplaces.rate_added'));
     } catch (e) {
       setMessage(errorMessage(e));
     }
@@ -510,6 +566,7 @@ function RatesPanel({ workplace, onDone }: { readonly workplace: Workplace; read
             <tr>
               <th scope="col">{t('workplaces.effective_from')}</th>
               <th scope="col">{t('workplaces.hourly_rate')}</th>
+              <th scope="col">{t('common.edit')}</th>
             </tr>
           </thead>
           <tbody>
@@ -519,7 +576,55 @@ function RatesPanel({ workplace, onDone }: { readonly workplace: Workplace; read
                   <bdi>{formatShortDate(r.effective_from)}</bdi>
                 </td>
                 <td>
-                  <bdi>{formatAgorot(r.hourly_rate_agorot)}</bdi>
+                  {editing === r.effective_from ? (
+                    <input
+                      aria-label={t('workplaces.hourly_rate')}
+                      className="input input-narrow"
+                      type="text"
+                      inputMode="decimal"
+                      value={editAmount}
+                      onChange={(e) => {
+                        setEditAmount(e.target.value);
+                      }}
+                    />
+                  ) : (
+                    <bdi>{formatAgorot(r.hourly_rate_agorot)}</bdi>
+                  )}
+                </td>
+                <td>
+                  <div className="button-row">
+                    {editing === r.effective_from ? (
+                      <button
+                        type="button"
+                        className="button button-primary"
+                        onClick={() => {
+                          void saveEdit(r.effective_from);
+                        }}
+                      >
+                        {t('common.save')}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="button button-secondary"
+                        onClick={() => {
+                          setEditing(r.effective_from);
+                          setEditAmount(agorotToInput(r.hourly_rate_agorot));
+                        }}
+                      >
+                        {t('common.edit')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="button button-secondary"
+                      onClick={() => {
+                        void remove(r.effective_from);
+                      }}
+                    >
+                      {t('common.delete')}
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
