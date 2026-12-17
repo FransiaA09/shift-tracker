@@ -99,9 +99,20 @@ Paths with no owner yet (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `den
 | T6.1 | Final deploy checklist: tunnel address, Vercel rewrite, HTTPS, rollback rehearsal | qa-devops | G5 | Checklist signed; rollback tested on staging | todo |
 | T6.2 | README and yearly parameter-update procedure, runbook review | architect | G5 | A fresh session can rebuild and redeploy from the docs alone | todo |
 | T6.3 | Install on phone and computer, sign in on both; store password, recovery phrase and backup key outside the phone | Owner | T6.1 | Both devices sign in; secrets stored outside the phone | todo |
-| T6.4 | Tech-debt review and backlog | architect | T6.1 | Prioritised backlog recorded here | todo |
+| T6.4 | Tech-debt review and backlog | architect | T6.1 | Prioritised backlog recorded here | done — backlog below |
 
 **Gate G6:** production is live, documented and handed over.
+
+## Backlog (T6.4, prioritised)
+
+1. **Before Jan 2027:** add `params/2027.json` and a per-year loader (today 2026 values carry into 2027); see README "Yearly update".
+2. **Before 2028:** holiday table covers 2026–2027 only (`crates/api/src/holidays.rs`).
+3. E2E job in CI (needs the stack in the runner; TODO in `.github/workflows/ci.yml`).
+4. Shift-work tax credit: flag stored, hidden in the UI, not in the rules; add only if a payslip shows it.
+5. Drop unused `month_snapshot` and `tax_parameters` tables (D19) with a migration.
+6. Generate web types from `api/openapi.json` instead of hand-copying.
+7. Security L2: `Sec-Fetch-Site` check for body-less state-changing requests (SameSite=Strict covers it today).
+8. Overlapping shifts are a warning, not refused; revisit if it causes wrong totals.
 
 ## Recurring
 
