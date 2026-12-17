@@ -248,12 +248,11 @@ describe('workplaces screen', () => {
     expect(ni.checked).toBe(true);
     fireEvent.click(ni);
     fireEvent.click(screen.getByLabelText(t('workplaces.health_enabled')));
-    fireEvent.click(screen.getByLabelText(t('workplaces.shift_work_credit')));
     fireEvent.click(screen.getByLabelText(t('workplaces.main_employer')));
     fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
     await screen.findByRole('heading', { name: /Beta/ });
     const put = server.state.calls.find((c) => c.method === 'PUT');
-    expect(put?.body).toMatchObject({ ni_enabled: false, health_enabled: false, shift_work_credit_enabled: true, main_employer: true });
+    expect(put?.body).toMatchObject({ ni_enabled: false, health_enabled: false, shift_work_credit_enabled: false, main_employer: true });
     // Travel untouched: the amount is left out so the server keeps the history.
     expect(put?.body).not.toHaveProperty('travel_monthly_agorot');
     await waitFor(() => {

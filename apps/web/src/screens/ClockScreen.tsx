@@ -156,8 +156,10 @@ function Clock({ workplaces }: { readonly workplaces: readonly Workplace[] }) {
             <span className="chip-dot" style={{ backgroundColor: runningWorkplace?.colour ?? 'currentColor' }} />
             {t('clock.running_at', { workplace: runningWorkplace?.name ?? '' })}
           </p>
-          <p className="clock-timer" aria-label={t('clock.elapsed_label')}>
-            <bdi>{formatElapsed(elapsed)}</bdi>
+          <p className="clock-timer">
+            {/* aria-label is not allowed on a paragraph; the label is hidden text instead. */}
+            <span className="visually-hidden">{t('clock.elapsed_label')} </span>
+            <bdi dir="ltr">{formatElapsed(elapsed)}</bdi>
           </p>
           <p className="hint">{t('clock.since', { time: jerusalemTime(new Date(openShift.start_utc)) })}</p>
           {elapsed >= TWELVE_HOURS_MS && (

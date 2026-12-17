@@ -26,6 +26,13 @@ export function HoldButton({ label, confirmLabel, onComplete, disabled = false, 
   const [confirming, setConfirming] = useState(false);
   const timers = useRef<{ done: number; tick: number; start: number } | null>(null);
   const hintId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  /** Closes the keyboard confirm step and puts focus back on the clock button (WCAG 2.4.3). */
+  const closeConfirm = (): void => {
+    setConfirming(false);
+    buttonRef.current?.focus();
+  };
 
   const cancel = (): void => {
     if (timers.current !== null) {
@@ -67,6 +74,7 @@ export function HoldButton({ label, confirmLabel, onComplete, disabled = false, 
   return (
     <div className="hold">
       <button
+        ref={buttonRef}
         type="button"
         className={`hold-button${running ? ' hold-button-running' : ''}`}
         disabled={disabled}
@@ -107,7 +115,16 @@ export function HoldButton({ label, confirmLabel, onComplete, disabled = false, 
         {t('clock.hold_hint')}
       </p>
       {confirming && (
-        <div className="confirm-box" role="group" aria-label={confirmLabel}>
+        <div
+          className="confirm-box"
+          role="group"
+          aria-label={confirmLabel}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              closeConfirm();
+            }
+          }}
+        >
           <p>{confirmLabel}</p>
           <div className="button-row">
             <button
@@ -115,7 +132,7 @@ export function HoldButton({ label, confirmLabel, onComplete, disabled = false, 
               className="button button-primary"
               autoFocus
               onClick={() => {
-                setConfirming(false);
+                closeConfirm();
                 onComplete();
               }}
             >
@@ -124,9 +141,7 @@ export function HoldButton({ label, confirmLabel, onComplete, disabled = false, 
             <button
               type="button"
               className="button button-secondary"
-              onClick={() => {
-                setConfirming(false);
-              }}
+              onClick={closeConfirm}
             >
               {t('common.cancel')}
             </button>

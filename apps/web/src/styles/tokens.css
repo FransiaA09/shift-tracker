@@ -5,6 +5,9 @@
  * Text contrast (WCAG AA, computed): text on surface >= 14:1, muted text on surface >= 6.5:1,
  * primary on surface >= 9:1, white on primary >= 9:1, header text on the header gradient >= 7:1.
  * Dark mode pairs are chosen to the same targets.
+ * Non-text contrast (WCAG 1.4.11, re-checked in T5.2): input borders (--color-border-strong) >= 3.4:1
+ * on surface and surface-2 in both modes; the hold progress ring (--color-progress) >= 3.6:1 on the
+ * whole hero gradient; --color-border and --color-accent are decorative only (never the sole cue).
  */
 :root {
   color-scheme: light dark;
@@ -43,7 +46,7 @@
   --color-text: #1d1a24;
   --color-text-muted: #564f60;
   --color-border: #ddd4c8;
-  --color-border-strong: #b9ad9d;
+  --color-border-strong: #8a7d6c;
   --color-primary: #3b3497;
   --color-primary-strong: #2a2475;
   --color-primary-contrast: #ffffff;
@@ -52,6 +55,7 @@
   --color-accent: #e08a1e;
   --color-accent-soft: #fdf0dc;
   --color-accent-text: #7a3f00;
+  --color-progress: #b45309;
   --color-focus: #c2410c;
   --color-warning-bg: #fff2d4;
   --color-warning-text: #5c4200;
@@ -128,7 +132,7 @@
     --color-text: #f3eee6;
     --color-text-muted: #bdb4c4;
     --color-border: #3a3447;
-    --color-border-strong: #5a526a;
+    --color-border-strong: #7a7190;
     --color-primary: #aeb0ff;
     --color-primary-strong: #c8c9ff;
     --color-primary-contrast: #16133a;
@@ -137,6 +141,7 @@
     --color-accent: #f3a43c;
     --color-accent-soft: #3a2a14;
     --color-accent-text: #ffd59a;
+  --color-progress: #f3a43c;
     --color-focus: #ffb067;
     --color-warning-bg: #3a2e12;
     --color-warning-text: #ffe09a;

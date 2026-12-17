@@ -19,12 +19,13 @@ import { MissingCreditPoints } from './EstimateSection';
  * The clock stays the landing screen and one tap away in the navigation.
  */
 
-function Status({ state }: { readonly state: AsyncState<unknown> }) {
+/** Loading or error line; `quiet` repeats a state already announced elsewhere without a second live region. */
+function Status({ state, quiet = false }: { readonly state: AsyncState<unknown>; readonly quiet?: boolean }) {
   if (state.status === 'loading') {
-    return <p role="status">{t('common.loading')}</p>;
+    return <p role={quiet ? undefined : 'status'}>{t('common.loading')}</p>;
   }
   if (state.status === 'error') {
-    return <p role="alert">{errorMessage(state.error)}</p>;
+    return <p role={quiet ? undefined : 'alert'}>{errorMessage(state.error)}</p>;
   }
   return null;
 }
@@ -74,7 +75,7 @@ export function DashboardScreen() {
         <Status state={week} />
         {week.status === 'ok' && <HoursOrEmpty rows={hoursRows(week.data, list)} label={t('dashboard.hours_week')} />}
         <h3 className="dash-subtitle">{t('dashboard.hours_month')}</h3>
-        <Status state={summary} />
+        <Status state={summary} quiet />
         {summary.status === 'ok' && <HoursOrEmpty rows={hoursRows(summary.data.hours, list)} label={t('dashboard.hours_month')} />}
       </article>
 

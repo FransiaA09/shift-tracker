@@ -1,7 +1,8 @@
-import { useId, useState, type SyntheticEvent } from 'react';
+import { useId, useRef, useState, type SyntheticEvent } from 'react';
 import { ApiError } from '../api/client';
 import type { DayMark, DayMarkKind, Workplace, WorkplaceId } from '../api/types';
 import { errorMessage } from '../errors';
+import { useFocusFirstField, useFocusRescue } from '../hooks/useFocus';
 import { t } from '../i18n';
 import { useServices } from '../services';
 
@@ -28,6 +29,9 @@ export function DayMarksSection({
   const [editing, setEditing] = useState<Editing>({ kind: 'none' });
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useFocusRescue(sectionRef, () => titleRef.current);
 
   const changed = (text: string): void => {
     setMessage(text);
@@ -46,8 +50,8 @@ export function DayMarksSection({
   };
 
   return (
-    <section className="day-marks" aria-labelledby={`${uid}-title`}>
-      <h3 id={`${uid}-title`} className="card-title">
+    <section ref={sectionRef} className="day-marks" aria-labelledby={`${uid}-title`}>
+      <h3 id={`${uid}-title`} ref={titleRef} className="card-title" tabIndex={-1}>
         {t('day_marks.title')}
       </h3>
       <p className="hint">{t('day_marks.hint')}</p>
@@ -167,6 +171,8 @@ function DayMarkForm({
   const [note, setNote] = useState(initial?.note ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstField(formRef);
 
   const submit = async (event: SyntheticEvent): Promise<void> => {
     event.preventDefault();
@@ -187,6 +193,7 @@ function DayMarkForm({
 
   return (
     <form
+      ref={formRef}
       className="form"
       noValidate
       onSubmit={(event) => {

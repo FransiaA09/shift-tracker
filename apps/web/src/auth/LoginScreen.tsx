@@ -1,6 +1,6 @@
-import { useId, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { ApiError } from '../api/client';
-import { Screen } from '../components/Screen';
+import { Screen, screenTitleId } from '../components/Screen';
 import { errorMessage } from '../errors';
 import { t } from '../i18n';
 import { useServices } from '../services';
@@ -15,6 +15,15 @@ function loginError(error: unknown): string {
 /** Username and password sign-in (D6), with the recovery-phrase path. */
 export function LoginScreen({ onSignedIn }: { readonly onSignedIn: () => void }) {
   const [mode, setMode] = useState<'login' | 'recover'>('login');
+  const firstRender = useRef(true);
+  // Switching between sign-in and recovery replaces the whole screen: announce the new title.
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    document.getElementById(screenTitleId('login'))?.focus();
+  }, [mode]);
   return mode === 'login' ? (
     <LoginForm
       onSignedIn={onSignedIn}
@@ -122,6 +131,11 @@ function RecoverForm({ onBack, onSignedIn }: { readonly onBack: () => void; read
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [newPhrase, setNewPhrase] = useState<string | null>(null);
+  useEffect(() => {
+    if (newPhrase !== null) {
+      document.getElementById(screenTitleId('login'))?.focus();
+    }
+  }, [newPhrase]);
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: SyntheticEvent): Promise<void> => {

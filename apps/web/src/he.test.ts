@@ -97,6 +97,20 @@ describe('he.json', () => {
   });
 });
 
+describe('he.json bidi', () => {
+  it('time ranges inside sentences are isolated left-to-right, so 08:00–16:30 never reorders', () => {
+    const LRI = String.fromCodePoint(0x2066);
+    const PDI = String.fromCodePoint(0x2069);
+    for (const key of leafKeys(he)) {
+      const value = lookup(he, key) ?? '';
+      if (value.includes('{start}–{end}')) {
+        expect(value, key).toContain(`${LRI}{start}–{end}${PDI}`);
+      }
+    }
+    expect(t('shift_form.saved', { date: '1.11.2026', start: '08:00', end: '16:30' })).toContain(`${LRI}08:00–16:30${PDI}`);
+  });
+});
+
 describe('i18n helpers', () => {
   it('interpolates named placeholders and leaves unknown ones', () => {
     expect(interpolate('{hours} / {minutes}', { hours: 8 })).toBe('8 / {minutes}');

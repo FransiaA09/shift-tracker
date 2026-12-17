@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Holiday, OvertimeBucket, RangeTotals, Shift, Workplace, WorkplaceTotals } from '../api/types';
-import { Screen } from '../components/Screen';
+import { Screen, screenTitleId } from '../components/Screen';
 import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
+import { useFocusRescue } from '../hooks/useFocus';
 import { t } from '../i18n';
 import { formatAgorot, formatBasisPoints } from '../lib/money';
 import { defaultWorkplaceId } from '../lib/prefs';
@@ -72,6 +73,9 @@ export function WeekScreen() {
   const saturday = addDays(sunday, 6);
   const days = Array.from({ length: 7 }, (_, i) => addDays(sunday, i));
   const [openForm, setEditing] = useState<Editing | null>(null);
+  const daysRef = useRef<HTMLOListElement>(null);
+  // A deleted shift takes its row (the form's opener) with it: focus goes to the screen title.
+  useFocusRescue(daysRef, () => document.getElementById(screenTitleId('week')));
   const editing = openForm?.week === sunday ? openForm : null;
   const workplaces = useWorkplaces();
   const wpList = workplaces.status === 'ok' ? workplaces.data.list : [];
@@ -129,7 +133,7 @@ export function WeekScreen() {
       {data.status === 'loading' && <p role="status">{t('common.loading')}</p>}
       {data.status === 'error' && <p role="alert">{errorMessage(data.error)}</p>}
 
-      <ol className="plain-list week-days" aria-label={t('week.days_label')}>
+      <ol ref={daysRef} className="plain-list week-days" aria-label={t('week.days_label')}>
         {days.map((date) => {
           const dayShifts = shifts.filter((s) => jerusalemDate(new Date(s.start_utc)) === date);
           const holiday = holidays.find((h) => h.date === date);
@@ -201,6 +205,7 @@ export function WeekScreen() {
                   {...(editing.kind === 'edit' ? { initial: editing.shift } : {})}
                   defaultDate={date}
                   defaultWorkplaceId={defaultWorkplaceId(wpList)}
+                  autoFocus
                   onDone={onChanged}
                   onCancel={() => {
                     setEditing(null);
@@ -327,7 +332,9 @@ function ShiftRow({
       onClick={onEdit}
     >
       <span className="shift-row-main">
-        <bdi className="shift-row-range">{range}</bdi>
+        <bdi className="shift-row-range" dir="ltr">
+          {range}
+        </bdi>
         <span className="shift-row-place">{workplace?.name ?? t('totals.unknown_workplace')}</span>
       </span>
       {pending && <span className="badge badge-pending">{t('week.pending')}</span>}

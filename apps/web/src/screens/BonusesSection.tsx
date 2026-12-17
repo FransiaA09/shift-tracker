@@ -1,7 +1,8 @@
-import { useCallback, useId, useState, type SyntheticEvent } from 'react';
+import { useCallback, useId, useRef, useState, type SyntheticEvent } from 'react';
 import type { Bonus, BonusInput, Workplace, WorkplaceId } from '../api/types';
 import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
+import { useFocusFirstField, useFocusRescue } from '../hooks/useFocus';
 import { t } from '../i18n';
 import { agorotToInput, formatAgorot, parseShekelsToAgorot } from '../lib/money';
 import { addDays, addMonths, formatShortDate, monthOf } from '../lib/time';
@@ -30,6 +31,9 @@ export function BonusesSection({
   const [editing, setEditing] = useState<Editing>({ kind: 'none' });
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useFocusRescue(sectionRef, () => titleRef.current);
 
   const changed = (text: string): void => {
     setMessage(text);
@@ -52,8 +56,8 @@ export function BonusesSection({
   const active = workplaces.filter((w) => !w.archived);
 
   return (
-    <section className="card" aria-labelledby={`${uid}-title`}>
-      <h3 id={`${uid}-title`} className="card-title">
+    <section ref={sectionRef} className="card" aria-labelledby={`${uid}-title`}>
+      <h3 id={`${uid}-title`} ref={titleRef} className="card-title" tabIndex={-1}>
         {t('bonuses.title')}
       </h3>
       <p className="hint">{t('bonuses.hint')}</p>
@@ -167,6 +171,8 @@ function BonusForm({
   const [note, setNote] = useState(initial?.note ?? '');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstField(formRef);
 
   const submit = async (event: SyntheticEvent): Promise<void> => {
     event.preventDefault();
@@ -203,6 +209,7 @@ function BonusForm({
 
   return (
     <form
+      ref={formRef}
       className="form"
       noValidate
       onSubmit={(event) => {

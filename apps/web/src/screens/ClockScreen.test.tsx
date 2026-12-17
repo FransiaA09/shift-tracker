@@ -166,6 +166,23 @@ describe('clock screen', () => {
     });
   });
 
+  it('the keyboard confirm step returns focus to the clock button (Escape cancels)', async () => {
+    const server = setup();
+    const { services } = await renderApp(server);
+    const button = await holdButton(t('clock.hold_to_start'));
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: t('common.confirm') }));
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    expect(screen.queryByText(t('clock.confirm_start'))).toBeNull();
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    fireEvent.click(screen.getByRole('button', { name: t('common.confirm') }));
+    expect(document.activeElement).toBe(button);
+    await holdButton(t('clock.hold_to_stop'));
+    expect(services.outbox.getSnapshot().openShift).not.toBeNull();
+    expect(screen.getByText(t('clock.elapsed_label'), { exact: false }).className).toBe('visually-hidden');
+  });
+
   it('records break minutes on stop', async () => {
     const server = setup();
     const { services } = await renderApp(server);

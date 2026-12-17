@@ -1,6 +1,7 @@
-import { useCallback, useId, useState, type SyntheticEvent } from 'react';
+import { useCallback, useId, useRef, useState, type SyntheticEvent } from 'react';
 import type { ScheduleType, Workplace, WorkplaceInput } from '../api/types';
-import { Screen } from '../components/Screen';
+import { Screen, screenTitleId } from '../components/Screen';
+import { useFocusFirstField, useFocusRescue } from '../hooks/useFocus';
 import { errorMessage } from '../errors';
 import { t } from '../i18n';
 import { agorotToInput, formatAgorot, parseShekelsToAgorot } from '../lib/money';
@@ -23,6 +24,9 @@ type Mode =
 export function WorkplacesScreen() {
   const workplaces = useWorkplaces();
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // Switching between the list and a form removes the focused button: focus goes to the screen title.
+  useFocusRescue(bodyRef, () => document.getElementById(screenTitleId('workplaces')));
   const back = (): void => {
     setMode({ kind: 'list' });
     workplaces.reload();
@@ -33,28 +37,30 @@ export function WorkplacesScreen() {
       {workplaces.status === 'loading' && <p role="status">{t('common.loading')}</p>}
       {workplaces.status === 'error' && <p role="alert">{errorMessage(workplaces.error)}</p>}
       {workplaces.status === 'ok' && workplaces.data.stale && <p className="hint">{t('workplaces.offline_copy')}</p>}
-      {workplaces.status === 'ok' && mode.kind === 'list' && (
-        <WorkplaceList
-          workplaces={workplaces.data.list}
-          onAdd={() => {
-            setMode({ kind: 'add' });
-          }}
-          onEdit={(w) => {
-            setMode({ kind: 'edit', workplace: w });
-          }}
-          onRates={(w) => {
-            setMode({ kind: 'rates', workplace: w });
-          }}
-          onTravel={(w) => {
-            setMode({ kind: 'travel', workplace: w });
-          }}
-          onArchived={workplaces.reload}
-        />
-      )}
-      {mode.kind === 'add' && <WorkplaceForm onDone={back} />}
-      {mode.kind === 'edit' && <WorkplaceForm initial={mode.workplace} onDone={back} />}
-      {mode.kind === 'rates' && <RatesPanel workplace={mode.workplace} onDone={back} />}
-      {mode.kind === 'travel' && <TravelPanel workplace={mode.workplace} onDone={back} />}
+      <div ref={bodyRef} className="screen-body">
+        {workplaces.status === 'ok' && mode.kind === 'list' && (
+          <WorkplaceList
+            workplaces={workplaces.data.list}
+            onAdd={() => {
+              setMode({ kind: 'add' });
+            }}
+            onEdit={(w) => {
+              setMode({ kind: 'edit', workplace: w });
+            }}
+            onRates={(w) => {
+              setMode({ kind: 'rates', workplace: w });
+            }}
+            onTravel={(w) => {
+              setMode({ kind: 'travel', workplace: w });
+            }}
+            onArchived={workplaces.reload}
+          />
+        )}
+        {mode.kind === 'add' && <WorkplaceForm onDone={back} />}
+        {mode.kind === 'edit' && <WorkplaceForm initial={mode.workplace} onDone={back} />}
+        {mode.kind === 'rates' && <RatesPanel workplace={mode.workplace} onDone={back} />}
+        {mode.kind === 'travel' && <TravelPanel workplace={mode.workplace} onDone={back} />}
+      </div>
     </Screen>
   );
 }
@@ -259,6 +265,8 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
     rateFrom: jerusalemDate(new Date(now())),
   }));
   const [contract, setContract] = useState<ContractFields>(() => contractFieldsFrom(initial));
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstField(formRef);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const patch = (p: Partial<FormFields>): void => {
@@ -324,6 +332,7 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
   const id = (name: string): string => `${uid}-${name}`;
   return (
     <form
+      ref={formRef}
       className="form"
       noValidate
       onSubmit={(event) => {
@@ -512,20 +521,7 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
           />
           {t('workplaces.health_enabled')}
         </label>
-        <label className="choice">
-          <input
-            type="checkbox"
-            checked={f.shiftWorkCredit}
-            aria-describedby={id('shift-credit-hint')}
-            onChange={(e) => {
-              patch({ shiftWorkCredit: e.target.checked });
-            }}
-          />
-          {t('workplaces.shift_work_credit')}
-        </label>
-        <p id={id('shift-credit-hint')} className="hint">
-          {t('workplaces.shift_work_credit_hint')}
-        </p>
+        {/* The shift-work tax credit is stored but not used by the estimate yet, so it is not offered (kept as saved). */}
         <label className="choice">
           <input
             type="checkbox"

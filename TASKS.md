@@ -85,9 +85,9 @@ Paths with no owner yet (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `den
 | ID | Task | Agent | Needs | Done when | Status |
 | --- | --- | --- | --- | --- | --- |
 | T5.1 | End-to-end suite: mobile viewport, offline, RTL, install | qa-devops | G4 | Every journey in the test strategy passes in CI | todo |
-| T5.2 | Accessibility audit | qa-devops, frontend-engineer | G4 | No WCAG 2.1 AA failure is open | todo |
+| T5.2 | Accessibility audit | qa-devops, frontend-engineer | G4 | No WCAG 2.1 AA failure is open | done — focus management (useFocus), hold button Escape/focus return, contrast fixes (input borders, progress ring, colour-dot outline; ratios in commit), axe clean; TalkBack double-tap to check on the phone (T5.5) |
 | T5.3 | Security review: threat model, dependency audit, authentication abuse cases | qa-devops | G4 | Findings triaged; none critical or high open | done — `infra/security-review.md`: 0 critical/high; M1 (lockout by strangers) fixed: only failures for the real username count; M2 deploy refuses prod without origin secret; L1 change-password limited; L3 import ≤ 16 MiB; L4 HSTS/COOP/CORP in Vercel templates; L2 left (SameSite=Strict suffices) |
-| T5.4 | Hebrew copy review | frontend-engineer | G4 | Gender agreement, register and RTL checked on every screen | todo |
+| T5.4 | Hebrew copy review | frontend-engineer | G4 | Gender agreement, register and RTL checked on every screen | done — gender-neutral forms, noun buttons, one term per concept (מעסיק עיקרי, נטו משוער), LTR isolation of time ranges; unused shift-work credit checkbox hidden |
 | T5.5 | Clock-change regression and a check on the owner's Android phone | qa-devops | G4 | Regression suite passes and the clock screen responds on the phone | todo |
 
 **Gate G5 (removed by D14, no stop):** no open critical or high finding.

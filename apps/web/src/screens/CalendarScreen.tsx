@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { DayMark, Holiday, Shift, Workplace, WorkplaceId } from '../api/types';
 import { Screen } from '../components/Screen';
 import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
+import { useFocusRescue } from '../hooks/useFocus';
 import { t } from '../i18n';
 import { defaultWorkplaceId } from '../lib/prefs';
 import { addDays, formatDateRange, formatDuration, formatLongDate, formatMonthTitle, hebrewDate, jerusalemDate, jerusalemTime, minutesBetween, monthGrid, monthOf, weekday, weekdayNames, weekStartOf } from '../lib/time';
@@ -195,9 +196,12 @@ function DayPanel({
   readonly setEditing: (editing: Editing) => void;
   readonly onChanged: () => void;
 }) {
+  const panelRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useFocusRescue(panelRef, () => titleRef.current);
   return (
-    <section className="card day-panel" aria-labelledby="day-panel-title">
-      <h2 id="day-panel-title" className="card-title">
+    <section ref={panelRef} className="card day-panel" aria-labelledby="day-panel-title">
+      <h2 id="day-panel-title" ref={titleRef} className="card-title" tabIndex={-1}>
         {formatLongDate(date)}
       </h2>
       <p className="hint">
@@ -217,7 +221,7 @@ function DayPanel({
             <li key={s.id} className="shift-item">
               <span className="chip-dot" style={{ backgroundColor: w?.colour ?? 'currentColor' }} />
               <span className="shift-item-text">
-                {w?.name ?? t('totals.unknown_workplace')} <bdi>{range}</bdi>
+                {w?.name ?? t('totals.unknown_workplace')} <bdi dir="ltr">{range}</bdi>
                 {minutes !== null && (
                   <>
                     {' '}
@@ -257,6 +261,7 @@ function DayPanel({
           {...(editing.kind === 'edit' ? { initial: editing.shift } : {})}
           defaultDate={date}
           defaultWorkplaceId={defaultWorkplaceId(workplaces)}
+          autoFocus
           onDone={onChanged}
           onCancel={() => {
             setEditing(null);

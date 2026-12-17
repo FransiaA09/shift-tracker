@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
+import { useFocusFirstField, useRestoreFocusOnUnmount } from '../hooks/useFocus';
 import type { Shift, ShiftInput, Workplace, WorkplaceId } from '../api/types';
 import { t } from '../i18n';
 import { TimeField } from '../components/TimeField';
@@ -20,6 +21,8 @@ interface ShiftFormProps {
   readonly stayAfterSave?: boolean;
   readonly onDone?: (outcome: SaveOutcome | 'deleted', shift: ShiftInput) => void;
   readonly onCancel?: () => void;
+  /** Move focus into the form when it opens (it was opened by a button, not shown on page load). */
+  readonly autoFocus?: boolean;
 }
 
 interface Fields {
@@ -89,7 +92,7 @@ function validate(raw: Fields, allowOpen: boolean): FieldError | null {
 
 /** Manual shift entry and editing; keyboard-first (Enter saves, focus returns to the date). */
 export function ShiftForm(props: ShiftFormProps) {
-  const { workplaces, initial, stayAfterSave = false, onDone, onCancel } = props;
+  const { workplaces, initial, stayAfterSave = false, onDone, onCancel, autoFocus = false } = props;
   const { outbox, newId } = useServices();
   const [fields, setFields] = useState<Fields>(() => initialFields(props));
   const [error, setError] = useState<FieldError | null>(null);
@@ -97,6 +100,9 @@ export function ShiftForm(props: ShiftFormProps) {
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const dateRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  useFocusFirstField(formRef, autoFocus);
+  useRestoreFocusOnUnmount();
   const uid = useId();
   const active = workplaces.filter((w) => !w.archived || w.id === fields.workplaceId);
   const allowOpen = initial?.end_utc === null;
@@ -182,6 +188,7 @@ export function ShiftForm(props: ShiftFormProps) {
 
   return (
     <form
+      ref={formRef}
       className="form"
       noValidate
       onSubmit={(event) => {

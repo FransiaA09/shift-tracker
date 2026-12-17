@@ -144,6 +144,22 @@ describe('month calendar', () => {
     expect(server.state.calls.some((c) => c.path.startsWith('/api/shifts/'))).toBe(false);
   });
 
+  it('keyboard focus moves into the day-mark form and back to the section title when it closes', async () => {
+    const server = setup();
+    await renderApp(server);
+    await screen.findByText(HOLIDAY);
+    fireEvent.click(dayButton('2026-12-10'));
+    const add = screen.getByRole('button', { name: t('day_marks.add_vacation') });
+    add.focus();
+    fireEvent.keyDown(add, { key: 'Enter' });
+    fireEvent.click(add);
+    expect(document.activeElement).toBe(screen.getByLabelText(t('day_marks.kind')));
+    fireEvent.click(screen.getByRole('button', { name: t('common.cancel') }));
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: t('day_marks.title') }));
+    });
+  });
+
   it('shows an existing sick mark on the calendar', async () => {
     const server = setup();
     server.state.dayMarks.push({ id: 99, date: '2026-12-03', kind: 'sick', workplace_id: null, note: null });

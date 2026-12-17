@@ -233,6 +233,13 @@
 }
 
 /* Screens. */
+/* Wrapper inside a screen that keeps the screen's vertical rhythm. */
+.screen-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .screen {
   display: flex;
   flex-direction: column;
@@ -541,7 +548,8 @@
   margin-inline-end: var(--space-2);
   border-radius: var(--radius-pill);
   vertical-align: middle;
-  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 3px var(--color-border);
+  /* Outer ring >= 3:1 on every surface, so a pale or dark workplace colour stays visible (WCAG 1.4.11). */
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 3px var(--color-text-muted);
 }
 
 .chip-bar {
@@ -549,6 +557,8 @@
   inline-size: 100%;
   block-size: var(--chip-bar-block-size);
   border-radius: var(--radius-pill);
+  /* Visible on every day background whatever the workplace colour (WCAG 1.4.11). */
+  box-shadow: inset 0 0 0 var(--border-width) var(--color-text-muted);
 }
 
 .badge {
@@ -976,7 +986,7 @@
 }
 
 .hold-ring-progress {
-  stroke: var(--color-accent);
+  stroke: var(--color-progress);
 }
 
 .hold-button-running .hold-ring-progress {

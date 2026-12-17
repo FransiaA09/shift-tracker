@@ -1,7 +1,8 @@
-import { useId, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import type { Workplace } from '../api/types';
 import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
+import { useFocusRescue } from '../hooks/useFocus';
 import { t } from '../i18n';
 import { agorotToInput, formatAgorot, parseShekelsToAgorot } from '../lib/money';
 import { formatShortDate, jerusalemDate } from '../lib/time';
@@ -60,6 +61,13 @@ export function HistoryPanel({
   const [message, setMessage] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [editAmount, setEditAmount] = useState('');
+  const sectionRef = useRef<HTMLElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useFocusRescue(sectionRef, () => titleRef.current);
+  // The panel replaces the workplace list: start reading at its title.
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, []);
 
   const parse = (text: string): number | null => {
     const agorot = parseShekelsToAgorot(text);
@@ -106,8 +114,8 @@ export function HistoryPanel({
 
   const sorted = rows.status === 'ok' ? [...rows.data].sort((a, b) => b.effective_from.localeCompare(a.effective_from)) : [];
   return (
-    <section className="card" aria-labelledby={`${uid}-title`}>
-      <h2 id={`${uid}-title`} className="card-title">
+    <section ref={sectionRef} className="card" aria-labelledby={`${uid}-title`}>
+      <h2 id={`${uid}-title`} ref={titleRef} className="card-title" tabIndex={-1}>
         <span className="chip-dot" style={{ backgroundColor: workplace.colour }} />
         {labels.title}
       </h2>
