@@ -54,6 +54,7 @@ describe('navigation', () => {
     const links = within(nav).getAllByRole('link');
     expect(links.map((link) => link.textContent)).toEqual([
       t('nav.clock'),
+      t('nav.home'),
       t('nav.calendar'),
       t('nav.workplaces'),
       t('nav.reports'),

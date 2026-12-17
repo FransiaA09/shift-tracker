@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EstimateMonth, EstimateYear, MonthEstimate, WorkplaceLines } from '../api/types';
+import type { EstimateMonth, MonthEstimate, WorkplaceLines } from '../api/types';
 import { t } from '../i18n';
 import { formatAgorot } from '../lib/money';
 import { createFakeServer, workplaceFixture } from '../test/fakeServer';
@@ -181,53 +181,6 @@ describe('net estimate', () => {
     const note = await within(card).findByText(t('estimate.unverified'));
     expect(note.getAttribute('role')).toBeNull();
     expect(note.className).toBe('hint');
-  });
-
-  it('shows the annual estimate with the months and the expected refund', async () => {
-    const server = setup();
-    server.state.taxProfiles.set(2026, 225);
-    const year: EstimateYear = {
-      year: 2026,
-      credit_points_hundredths: 225,
-      missing_inputs: [],
-      months: [
-        { month: '2026-11', gross: 900_000, taxable_income: 900_000, income_tax: 50_000, national_insurance: 30_000, health_tax: 31_000, total_deductions: 111_000, net: 789_000 },
-        { month: '2026-12', gross: 1_000_000, taxable_income: 1_000_000, income_tax: 61_100, national_insurance: 32_200, health_tax: 33_300, total_deductions: 126_600, net: 873_400 },
-      ],
-      annual_estimate: {
-        months: 2,
-        liability: { period: 'annual', taxable_income: 1_900_000, estimated_tax: 100_000, credit_points: 225 },
-        withheld: 111_100,
-        difference: -11_100,
-        outcome: 'expected_refund',
-        unverified_params: [],
-      },
-      params_version: '2026.2',
-      unverified_params: [],
-    };
-    server.state.estimateYear = year;
-    await renderApp(server);
-    await netCard();
-    const toggle = screen.getByRole('button', { name: t('estimate.year_show', { year: 2026 }) });
-    expect(server.state.calls.some((c) => c.path.startsWith('/api/estimate/year'))).toBe(false);
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute('aria-expanded')).toBe('true');
-    expect(await screen.findByText(t('estimate.year_title', { year: 2026 }))).toBeTruthy();
-    expect(screen.getByText(money(789_000))).toBeTruthy();
-    expect(screen.getByText(t('estimate.year_refund'))).toBeTruthy();
-    expect(screen.getByText(money(11_100))).toBeTruthy();
-    expect(screen.queryByText(t('estimate.year_balance_due'))).toBeNull();
-    expect(server.state.calls.map((c) => c.path)).toContain('/api/estimate/year?year=2026');
-  });
-
-  it('asks for credit points in the annual view too', async () => {
-    const server = setup();
-    await renderApp(server);
-    await netCard();
-    fireEvent.click(screen.getByRole('button', { name: t('estimate.year_show', { year: 2026 }) }));
-    await waitFor(() => {
-      expect(screen.getAllByText(t('estimate.missing_credit_points', { year: 2026 }))).toHaveLength(2);
-    });
   });
 
   it('maps params_not_available to a Hebrew message', async () => {

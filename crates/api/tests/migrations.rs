@@ -12,6 +12,7 @@ use sqlx::{Row, SqlitePool};
 const EXPECTED_TABLES: &[&str] = &[
     "audit_log",
     "bonus",
+    "day_mark",
     "leave_entitlement",
     "leave_entry",
     "month_snapshot",

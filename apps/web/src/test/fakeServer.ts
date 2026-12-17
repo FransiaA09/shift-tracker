@@ -415,6 +415,26 @@ export function createFakeServer(options: FakeServerOptions = {}) {
       }
       return json(200, { ...base, year, credit_points_hundredths: points, missing_inputs: [] });
     }
+    if (method === 'GET' && path === '/api/export') {
+      const format = query.get('format');
+      if (format !== 'json' && format !== 'csv') {
+        return error(422, 'invalid_query');
+      }
+      return new Response(format === 'csv' ? 'table,id\n' : '{}', {
+        status: 200,
+        headers: {
+          'content-type': format === 'csv' ? 'text/csv' : 'application/json',
+          'content-disposition': `attachment; filename="export.${format}"`,
+        },
+      });
+    }
+    const pdf = /^\/api\/months\/(\d{4}-\d{2})\/pdf$/.exec(path);
+    if (method === 'GET' && pdf !== null) {
+      return new Response('%PDF-1.7', {
+        status: 200,
+        headers: { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="month-${pdf[1] ?? ''}.pdf"` },
+      });
+    }
     if (method === 'GET' && path === '/api/holidays') {
       const year = query.get('year') ?? '';
       return json(200, state.holidays.filter((h) => h.date.startsWith(year)));

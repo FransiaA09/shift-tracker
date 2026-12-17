@@ -182,5 +182,5 @@ Transitive packages: 214 in total in `apps/web/pnpm-lock.yaml`, all covered by t
 - **Note:** the owner rejected creating `apps/web/.npmrc` (with `ignore-scripts=true`, `save-exact=true`). Scripts therefore stay disabled only by passing `--ignore-scripts` on every install, as CLAUDE.md requires. Exact pins are hand-written. If the owner wants a persistent setting, it needs their approval.
 
 ## T2.8 PDF spike (2026-12-16)
-- `typst`, `typst-pdf`, `typst-layout` 0.15.1: chosen for the monthly PDF (ADR-0005 option 2). Adds ~370 crates and ~40 MB to the binary; renders in ~6 ms with 23 MB peak memory. Details: `docs/spikes/t2.8-pdf/README.md`. Not yet added to the workspace (T4.3).
+- `typst`, `typst-pdf`, `typst-layout` 0.15.1: chosen for the monthly PDF (ADR-0005 option 2). Adds ~370 crates and ~40 MB to the binary; renders in ~6 ms with 23 MB peak memory. Details: `docs/spikes/t2.8-pdf/README.md`. Added to crates/api for T4.3 (2026-12-17), with Noto Sans Hebrew and Noto Sans fonts (OFL-1.1) in `crates/api/assets/fonts/`. Brings quick-xml 0.38 (RUSTSEC-2026-0194/0195), ignored as unreachable in `deny.toml` and `.cargo/audit.toml` until typst moves to quick-xml >= 0.41.
 - `fake-indexeddb` 6.2.9 (web, dev only, exact pin): tests that the offline outbox survives an app restart.

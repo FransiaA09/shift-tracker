@@ -1355,3 +1355,185 @@
 .estimate-workplace .badge {
   margin-inline-start: var(--space-2);
 }
+
+/* Home dashboard (T4.4). */
+.stat-sub {
+  font-size: var(--font-size-xs);
+}
+
+.dash-subtitle {
+  margin-block: var(--space-2) 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.dash-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Hours per workplace: the colour is a non-text marker, outlined so any workplace colour stays visible. */
+.hours-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hours-bar-row {
+  display: grid;
+  grid-template-columns: minmax(5rem, 9rem) 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  min-block-size: var(--touch-target);
+}
+
+.hours-bar-name {
+  overflow-wrap: anywhere;
+}
+
+.hours-bar-track {
+  display: block;
+  block-size: var(--space-4);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-muted-surface);
+}
+
+.hours-bar-fill {
+  display: block;
+  box-sizing: border-box;
+  block-size: 100%;
+  min-inline-size: 2px;
+  border: var(--border-width) solid var(--color-text-muted);
+  border-radius: var(--radius-sm);
+}
+
+.hours-bar-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-medium);
+}
+
+/* Year chart: SVG time axis left to right (January first) even in RTL. */
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.chart-svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+}
+
+.chart-legend li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.chart-key {
+  display: inline-block;
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  border-radius: var(--radius-sm);
+}
+
+.chart-key-gross,
+.chart-bar-gross {
+  background-color: var(--chart-gross);
+  fill: var(--chart-gross);
+}
+
+.chart-key-net,
+.chart-bar-net {
+  background-color: var(--chart-net);
+  fill: var(--chart-net);
+}
+
+.chart-grid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.chart-baseline {
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+}
+
+.chart-axis-text {
+  fill: var(--color-text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-month {
+  cursor: pointer;
+}
+
+.chart-month:focus {
+  outline: none;
+}
+
+.chart-hit {
+  fill: transparent;
+}
+
+.chart-month[data-active="true"] .chart-hit {
+  fill: var(--color-primary-soft);
+}
+
+.chart-month:focus-visible .chart-hit {
+  stroke: var(--color-focus);
+  stroke-width: var(--focus-ring-width);
+}
+
+.chart-table > summary {
+  min-block-size: var(--touch-target);
+  display: flex;
+  align-items: center;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+/* Wide tables (the yearly view) scroll sideways inside their card on a phone. */
+.table-scroll {
+  overflow: auto;
+  max-inline-size: 100%;
+}
+
+.table-scroll .table {
+  min-inline-size: max-content;
+}
+
+.download {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}

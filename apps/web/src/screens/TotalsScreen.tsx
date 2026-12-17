@@ -1,14 +1,18 @@
 import { useCallback, useState } from 'react';
 import type { MonthTotals, WeekTotals, Workplace, WorkplaceId } from '../api/types';
+import { DownloadButton } from '../components/DownloadButton';
 import { Screen } from '../components/Screen';
 import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
 import { t } from '../i18n';
 import { formatAgorot, formatBasisPoints } from '../lib/money';
 import { addMonths, formatDuration, formatMonthTitle, formatShortDate, jerusalemDate, monthOf } from '../lib/time';
+import { reportsHash } from '../routes';
 import { useServices } from '../services';
+import { useHashParam } from '../useHashRoute';
 import { BonusesSection } from './BonusesSection';
-import { MonthEstimateCard, useEstimate, YearEstimateSection } from './EstimateSection';
+import { MonthEstimateCard, useEstimate } from './EstimateSection';
+import { YearReport } from './YearReport';
 import { useWorkplaces } from './ClockScreen';
 
 type View = 'combined' | 'workplace' | 'week';
@@ -48,15 +52,97 @@ export function MonthNav({ month, onChange }: { readonly month: string; readonly
   );
 }
 
+const MONTH_PARAM = /^\d{4}-(0[1-9]|1[0-2])$/;
+const YEAR_PARAM = /^\d{4}$/;
+
+/**
+ * Totals screen: a month view (`#/reports` or `#/reports/YYYY-MM`) and a year view (`#/reports/YYYY`).
+ * The year view replaces the former annual section of the month view (T4.5).
+ */
 export function TotalsScreen() {
   const { now } = useServices();
-  const [month, setMonth] = useState(() => monthOf(jerusalemDate(new Date(now()))));
+  const param = useHashParam();
+  const currentMonth = monthOf(jerusalemDate(new Date(now())));
+  const currentYear = Number(currentMonth.slice(0, 4));
+  const workplaces = useWorkplaces();
+  const list = workplaces.status === 'ok' ? workplaces.data.list : [];
+
+  if (YEAR_PARAM.test(param)) {
+    // The API has no estimate after the current year; clamp a hand-typed future year.
+    const year = Math.max(2000, Math.min(Number(param), currentYear));
+    return (
+      <Screen id="reports" title={t('screens.reports.title')}>
+        <PeriodTabs mode="year" monthTarget={year === currentYear ? currentMonth : `${String(year)}-01`} yearTarget={String(year)} />
+        <YearNav year={year} maxYear={currentYear} />
+        <YearReport year={year} currentMonth={currentMonth} workplaces={list} />
+      </Screen>
+    );
+  }
+  const initial = MONTH_PARAM.test(param) ? param : currentMonth;
+  return <MonthReport key={initial} initialMonth={initial} workplaces={list} />;
+}
+
+function PeriodTabs({ mode, monthTarget, yearTarget }: { readonly mode: 'month' | 'year'; readonly monthTarget: string; readonly yearTarget: string }) {
+  const tab = (id: 'month' | 'year', label: string, target: string) => (
+    <button
+      type="button"
+      className="segment"
+      aria-pressed={mode === id}
+      onClick={() => {
+        window.location.hash = reportsHash(target);
+      }}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="segments" role="group" aria-label={t('year.period_label')}>
+      {tab('month', t('year.period_month'), monthTarget)}
+      {tab('year', t('year.period_year'), yearTarget)}
+    </div>
+  );
+}
+
+function YearNav({ year, maxYear }: { readonly year: number; readonly maxYear: number }) {
+  const go = (y: number) => {
+    window.location.hash = reportsHash(String(y));
+  };
+  return (
+    <div className="month-nav">
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={year <= 2000}
+        onClick={() => {
+          go(year - 1);
+        }}
+      >
+        {t('year.previous')}
+      </button>
+      <h2 className="month-title" aria-live="polite">
+        <bdi>{year}</bdi>
+      </h2>
+      <button
+        type="button"
+        className="button button-secondary"
+        disabled={year >= maxYear}
+        onClick={() => {
+          go(year + 1);
+        }}
+      >
+        {t('year.next')}
+      </button>
+    </div>
+  );
+}
+
+function MonthReport({ initialMonth, workplaces: list }: { readonly initialMonth: string; readonly workplaces: readonly Workplace[] }) {
+  const { api } = useServices();
+  const [month, setMonth] = useState(initialMonth);
   const [view, setView] = useState<View>('combined');
   const totals = useTotals(month);
   // Fetched on every visit to this screen: a credit-point change in settings shows on the next load.
   const estimate = useEstimate(month);
-  const workplaces = useWorkplaces();
-  const list = workplaces.status === 'ok' ? workplaces.data.list : [];
 
   const tab = (id: View, label: string) => (
     <button
@@ -73,6 +159,7 @@ export function TotalsScreen() {
 
   return (
     <Screen id="reports" title={t('screens.reports.title')}>
+      <PeriodTabs mode="month" monthTarget={month} yearTarget={month.slice(0, 4)} />
       <MonthNav month={month} onChange={setMonth} />
       <div className="segments" role="group" aria-label={t('totals.view_label')}>
         {tab('combined', t('totals.view_combined'))}
@@ -83,7 +170,9 @@ export function TotalsScreen() {
       {totals.status === 'error' && <p role="alert">{errorMessage(totals.error)}</p>}
       {totals.status === 'ok' && <TotalsBody totals={totals.data} workplaces={list} view={view} />}
       {totals.status === 'ok' && view === 'combined' && <MonthEstimateCard estimate={estimate} workplaces={list} />}
-      {view === 'combined' && <YearEstimateSection key={month.slice(0, 4)} year={Number(month.slice(0, 4))} />}
+      <div className="button-row">
+        <DownloadButton label={t('export.month_pdf')} fallbackName={`shifts-${month}.pdf`} load={() => api.monthPdf(month)} />
+      </div>
       <BonusesSection
         month={month}
         workplaces={list}

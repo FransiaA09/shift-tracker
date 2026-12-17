@@ -1,6 +1,6 @@
 import type { MessageKey } from './i18n';
 
-export type RouteId = 'clock' | 'calendar' | 'workplaces' | 'reports' | 'settings' | 'entry' | 'week';
+export type RouteId = 'clock' | 'home' | 'calendar' | 'workplaces' | 'reports' | 'settings' | 'entry' | 'week';
 
 export interface RouteDef {
   readonly id: RouteId;
@@ -12,6 +12,7 @@ export interface RouteDef {
 /** Navigation order: first item sits at the inline start (the right edge in RTL). */
 export const ROUTES: readonly RouteDef[] = [
   { id: 'clock', hash: '#/clock', navLabel: 'nav.clock', title: 'screens.clock.title' },
+  { id: 'home', hash: '#/home', navLabel: 'nav.home', title: 'screens.home.title' },
   { id: 'calendar', hash: '#/calendar', navLabel: 'nav.calendar', title: 'screens.calendar.title' },
   { id: 'workplaces', hash: '#/workplaces', navLabel: 'nav.workplaces', title: 'screens.workplaces.title' },
   { id: 'reports', hash: '#/reports', navLabel: 'nav.reports', title: 'screens.reports.title' },
@@ -27,6 +28,11 @@ export const INNER_ROUTES: readonly RouteDef[] = [
 /** Hash of one week's screen; `sunday` is YYYY-MM-DD. */
 export function weekHash(sunday: string): string {
   return `#/week/${sunday}`;
+}
+
+/** Hash of the totals screen for one month (`YYYY-MM`) or one year (`YYYY`, the yearly view). */
+export function reportsHash(period: string): string {
+  return `#/reports/${period}`;
 }
 
 /** The path segment after the route id, e.g. "2026-12-13" in "#/week/2026-12-13"; '' when absent. */

@@ -1,4 +1,4 @@
-# API contract (Release 1, plus the Release 2 estimate inputs)
+# API contract (Release 1, plus Release 2: estimate inputs, day marks, monthly PDF, export)
 
 All JSON. Money in integer agorot, durations in integer minutes, instants as ISO-8601 UTC strings (`2026-12-16T06:00:00Z`), dates `YYYY-MM-DD`, months `YYYY-MM`. All routes except `/api/health` and `/api/auth/login|recover` need the session cookie (401 otherwise). Origin secret (ADR-0002): when the server has `SHIFT_API_ORIGIN_SECRET` set (and optionally `SHIFT_API_ORIGIN_SECRET_PREVIOUS` during rotation), every request, `/api/health` included, must carry `x-origin-secret` with one of those values, else `404` with an empty body before any route or session logic. The front adds it (Vercel rewrite in production, Caddy in local staging); the browser never sees it. Unset = no check (local development, tests). Errors: `{ "error": "<code>", "message": "<english>" }`; the web app maps codes to Hebrew.
 
@@ -78,6 +78,26 @@ Every figure is an **estimate** (הערכה), never tax advice. Field names foll
   - Months January to December, or to the current month (Asia/Jerusalem) for the current year; each month as the combined estimate. `annual_estimate` = `{months, liability: IncomeTaxEstimate (annual brackets, credits once), withheld (sum of months' income_tax), difference (liability − withheld; > 0 balance due, < 0 refund), outcome ("expected_refund"|"balance_due"|"even"), unverified_params}`.
   - Without credit points for the year: `months: []`, `annual_estimate: null`, `missing_inputs: ["credit_points"]`.
 - 422 `invalid_query` (missing or malformed `month`/`year`, before 2000, or a year after the current one); 422 `params_not_available` when no tax parameter is in force for the period.
+
+## Day marks (T4.1, owner scope 2026-12-17)
+Vacation and sick days are only marks on the calendar: no effect on pay, no balance or accrual is kept (the leave ledger was dropped).
+`DayMark = { id, date, workplace_id (int|null; null = not tied to a workplace), kind ("vacation"|"sick"), note (string|null) }`
+- `GET /api/day-marks?month=YYYY-MM` (or `?from=YYYY-MM-DD&to=YYYY-MM-DD`, ≤ 366 days) → `DayMark[]` (not deleted), by date, workplace, id. 422 `invalid_query`.
+- `POST /api/day-marks` `{date, kind, workplace_id?, note?}` → 201 `DayMark`. At most one live mark per (date, workplace or none, kind): posting one that exists updates its note and returns 200 with the same id (replay-safe).
+- `PUT /api/day-marks/{id}` (same body) → 200 `DayMark`; full replace, idempotent. 404 `day_mark_not_found` (unknown or deleted); 409 `day_mark_exists` when another live mark has the new date, workplace and kind.
+- `DELETE /api/day-marks/{id}` → 204 (soft delete, idempotent); 404 `day_mark_not_found` for an id that never existed.
+- 422 codes: `invalid_date`, `unknown_workplace`, `invalid_note` (> 2000 chars; blank becomes null), `invalid_body` (also an unknown `kind`).
+
+## Monthly PDF (T4.3, owner scope 2026-12-17)
+- `GET /api/months/{YYYY-MM}/pdf` → `application/pdf`, `Content-Disposition: attachment; filename="shifts-YYYY-MM.pdf"`, `Cache-Control: no-store`. Built from **live** data (there is no monthly close or snapshot): closed shifts starting in the month (date, weekday, workplace, start, end with `+1` past midnight, break, hours), per workplace hours, wages, bonuses, travel and gross (same path as `/api/estimate`), the combined net estimate (D5 combined model) with every deduction labelled הערכה, and the month's day marks. Without credit points for the year the net section says none was entered. An empty month still renders. 422 `invalid_month`.
+- Typst in-process (ADR-0005): one template (`crates/api/assets/month_report.typ`), one data file, four embedded OFL Noto fonts; no disk, network or clock, so the same data gives the same bytes. User text is data, never markup.
+
+## Export and import (T4.5, owner scope 2026-12-17)
+The session cookie is enough (D14; no password re-prompt, overriding plan.md).
+- `GET /api/export?format=json|csv` (default json) → the whole data set as an attachment `shift-tracker-export-YYYY-MM-DD.json|csv` (today, Asia/Jerusalem). Tables: workplace, rate_history, pay_rule, travel_history, leave_entitlement, shift, leave_entry, bonus, payslip_actual, tax_profile, day_mark, tax_parameters, month_snapshot. Not exported: user, session, audit_log, month_snapshot_pdf.
+  - JSON: `{format: "shift-tracker-export", schema_version (last migration), exported_at, tables: {name: [row]}}`; a row maps every column to its stored integer, string or null (instants in unix seconds, money in agorot, as in the database); ids are kept. 422 `invalid_query` for another format.
+  - CSV: one file, one section per table: the table name on its own line, the header row, the rows, an empty line. RFC 4180 quoting, CRLF; text starting with `=`, `+`, `-` or `@` is prefixed with `'` (spreadsheet formula guard).
+- `POST /api/import` (a JSON export, up to 64 MiB) → 200 `{imported: {table: count}}`. Only into an empty database (every exported table empty; create the login user first with the CLI): else 409 `database_not_empty`. One transaction; a wrong `format` or `schema_version`, an unknown table or column, a non-integer number or any database constraint failure is 422 `invalid_import` and writes nothing. Export → import into a fresh database → export gives the identical file (tested).
 
 ## Calendar helpers
 - The Hebrew date is computed in the browser (`Intl` with `calendar: 'hebrew'`).

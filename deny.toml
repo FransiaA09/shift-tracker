@@ -14,10 +14,15 @@ feature-depth = 1
 # Vulnerability advisories always fail in config version 2.
 # Yanked versions fail too; unmaintained and unsound crates fail anywhere in the tree.
 yanked = "deny"
-unmaintained = "all"
+# "workspace": only our direct dependencies fail when unmaintained; Typst pulls several unmaintained
+# crates (bincode, paste, rustybuzz, ttf-parser, unsafe-libyaml, yaml-rust) we cannot replace (D14).
+unmaintained = "workspace"
 unsound = "all"
 # Every ignore needs { id = "...", reason = "..." } and a request file in docs/requests/.
-ignore = []
+ignore = [
+    { id = "RUSTSEC-2026-0194", reason = "quick-xml 0.38 via typst -> hayagriva (bibliography); unreachable: template uses no bibliography()/xml() and the PDF World serves only the template and data.json. Remove when typst moves to quick-xml >= 0.41. docs/requests/deps-backend-engineer-t4.3-typst.md" },
+    { id = "RUSTSEC-2026-0195", reason = "quick-xml 0.38 via typst -> hayagriva (bibliography); unreachable: template uses no bibliography()/xml() and the PDF World serves only the template and data.json. Remove when typst moves to quick-xml >= 0.41. docs/requests/deps-backend-engineer-t4.3-typst.md" },
+]
 
 [licenses]
 # Permissive licences only. No GPL / LGPL / AGPL / SSPL: ADR-0001 notes that

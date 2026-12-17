@@ -47,3 +47,9 @@ Owner statement: holidays are paid like the weekend: from 16:00 on the eve (the 
 
 ## D17 — Clock hold time 1.5 seconds (2026-12-17)
 Owner statement after trying the app: 3 seconds is too long; the press-and-hold on the clock button is 1.5 seconds. Overrides the "3 seconds" in docs/plan.md. Implemented as `HOLD_MS = 1500` in `apps/web/src/components/HoldButton.tsx`; the hint string in he.json says "שנייה וחצי".
+
+## D18 — No leave tracking; vacation and sick days are calendar marks only (2026-12-17)
+Owner statement: the app is for clocking shifts, following them and estimating expected income, not a full payroll system. Vacation and sick days are only an optional mark the owner can put on a calendar day; no balances, accrual, entitlement or recuperation tracking, and no effect on pay. The leave ledger built for T4.1 (`crates/rules/src/leave.rs`) was removed; the annual-leave and sick-pay parameters stay in the params file as reference only. Leave details are the conductor's call.
+
+## D19 — Scope trimmed to shifts and expected income (2026-12-17)
+Owner choice (same day as D18): keep the monthly Hebrew PDF and the yearly view with CSV/JSON export; drop monthly close with snapshots and revisions (T4.2) and payslip reconciliation (T3.5). The PDF is built from live data for any month. The existing `month_snapshot` and `tax_parameters` tables stay unused (no migration to drop them). The estimate uses the combined model; the per-employer view stays as a second view. Gate G4 becomes: the owner approves the PDF of one real month.

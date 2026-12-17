@@ -21,7 +21,6 @@ pub mod combined;
 pub mod deductions;
 pub mod error;
 pub mod gross;
-pub mod leave;
 pub mod money;
 pub mod params;
 pub mod tax;
@@ -50,13 +49,6 @@ pub use gross::{
 /// Civil date and weekday types used in the API (re-exported so callers
 /// need no direct `jiff` dependency).
 pub use jiff::civil::{Date, Weekday};
-pub use leave::{
-    AccrualBasis, EntitlementSource, LeaveBalances, LeaveDays, LeaveInput, LeaveKind, LeaveParams,
-    LeaveTaken, LeaveWarning, OpeningBalance, SeniorityRow, SickBalance, SickOverride,
-    VacationBalance, VacationEntitlement, VacationOverride, leave_balances, prorate_by_days_worked,
-    recuperation_days, seniority_year, seniority_year_bounds, sick_month_accrual,
-    statutory_work_days, vacation_entitlement,
-};
 pub use money::{Agorot, AmountError, Minutes, RateBp, Sign, parse_shekels};
 pub use params::{
     Conflict, ConflictSource, ConflictStatus, LoadError, ParamEntry, ParamStatus, ParamsFile,

@@ -102,22 +102,24 @@ pub struct YearResponse {
 }
 
 /// What one month gathers from the database before any estimate.
-struct MonthData {
-    first: Date,
-    inputs: Vec<WorkplaceMonth>,
+pub(crate) struct MonthData {
+    pub(crate) first: Date,
+    pub(crate) inputs: Vec<WorkplaceMonth>,
     /// Main employer id and its deduction flags.
     main: Option<(i64, DeductionFlags)>,
-    unverified: Vec<String>,
+    pub(crate) unverified: Vec<String>,
+    /// Worked minutes per workplace in `inputs` (same order).
+    pub(crate) worked_minutes: Vec<i64>,
 }
 
-fn rules_error(err: &RulesError) -> ApiError {
+pub(crate) fn rules_error(err: &RulesError) -> ApiError {
     match err {
         RulesError::MissingParameter { .. } => ApiError::InvalidInput("params_not_available"),
         other => totals::engine_error(other),
     }
 }
 
-fn merge(into: &mut Vec<String>, from: &[String]) {
+pub(crate) fn merge(into: &mut Vec<String>, from: &[String]) {
     for p in from {
         if !into.contains(p) {
             into.push(p.clone());
@@ -125,7 +127,7 @@ fn merge(into: &mut Vec<String>, from: &[String]) {
     }
 }
 
-async fn credit_points(state: &AppState, year: i16) -> Result<Option<i64>, ApiError> {
+pub(crate) async fn credit_points(state: &AppState, year: i16) -> Result<Option<i64>, ApiError> {
     Ok(
         sqlx::query_scalar("SELECT credit_points_hundredths FROM tax_profile WHERE tax_year = ?1")
             .bind(year)
@@ -134,13 +136,13 @@ async fn credit_points(state: &AppState, year: i16) -> Result<Option<i64>, ApiEr
     )
 }
 
-fn points(hundredths: i64) -> Result<CreditPoints, ApiError> {
+pub(crate) fn points(hundredths: i64) -> Result<CreditPoints, ApiError> {
     u32::try_from(hundredths)
         .map(CreditPoints::from_hundredths)
         .map_err(|_| ApiError::Internal)
 }
 
-async fn month_data(state: &AppState, first: Date) -> Result<MonthData, ApiError> {
+pub(crate) async fn month_data(state: &AppState, first: Date) -> Result<MonthData, ApiError> {
     let (from, to) = shift_rules::month_range(first.year(), first.month())
         .map_err(|_| ApiError::InvalidInput("invalid_query"))?;
     let (period, _) = totals::compute(state, from, to).await?;
@@ -153,6 +155,7 @@ async fn month_data(state: &AppState, first: Date) -> Result<MonthData, ApiError
     .await?;
     let mut conn = state.pool.acquire().await?;
     let mut inputs = Vec::new();
+    let mut worked_minutes = Vec::new();
     let mut main = None;
     for t in &period.workplaces {
         let Some(&(id, ni, health, travel_on, is_main)) =
@@ -187,13 +190,24 @@ async fn month_data(state: &AppState, first: Date) -> Result<MonthData, ApiError
             work_days: u32::try_from(work_days).map_err(|_| ApiError::Internal)?,
             deduct,
         });
+        worked_minutes.push(t.worked_minutes.0);
     }
     Ok(MonthData {
         first,
         inputs,
         main,
         unverified: period.unverified_params,
+        worked_minutes,
     })
+}
+
+/// The combined estimate alone (the monthly PDF's model).
+pub(crate) fn combined(data: &MonthData, credit: CreditPoints) -> Result<MonthEstimate, ApiError> {
+    let params = minimum_wage::params().ok_or(ApiError::Internal)?;
+    let net_params = MonthlyNetParams::resolve(params, data.first).map_err(|e| rules_error(&e))?;
+    CombinedModel
+        .estimate_month(&net_params, credit, &data.inputs)
+        .map_err(|e| rules_error(&e))
 }
 
 /// The combined estimate and, with a main employer, the per-employer comparison.
@@ -203,9 +217,7 @@ fn estimate(
 ) -> Result<(MonthEstimate, Option<(MonthEstimate, PerEmployerSetup)>), ApiError> {
     let params = minimum_wage::params().ok_or(ApiError::Internal)?;
     let net_params = MonthlyNetParams::resolve(params, data.first).map_err(|e| rules_error(&e))?;
-    let combined = CombinedModel
-        .estimate_month(&net_params, credit, &data.inputs)
-        .map_err(|e| rules_error(&e))?;
+    let combined = combined(data, credit)?;
     let per_employer = match data.main {
         None => None,
         Some((main_id, deduct)) => {
@@ -239,7 +251,7 @@ fn estimate(
     Ok((combined, per_employer))
 }
 
-fn params_version() -> Result<String, ApiError> {
+pub(crate) fn params_version() -> Result<String, ApiError> {
     Ok(minimum_wage::params()
         .ok_or(ApiError::Internal)?
         .meta

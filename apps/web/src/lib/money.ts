@@ -29,3 +29,10 @@ export function agorotToInput(agorot: number): string {
 export function formatBasisPoints(bp: number): string {
   return `${bp / 100}%`;
 }
+
+const wholeShekels = new Intl.NumberFormat('he-IL', { maximumFractionDigits: 0 });
+
+/** Whole shekels without the currency sign, for chart axes whose title names the unit, e.g. 500000 -> "5,000". */
+export function formatShekelsAxis(agorot: number): string {
+  return wholeShekels.format(Math.round(agorot / 100));
+}

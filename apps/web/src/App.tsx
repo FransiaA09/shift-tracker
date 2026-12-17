@@ -11,6 +11,7 @@ import { prefs } from './lib/prefs';
 import { navRouteId, type RouteId } from './routes';
 import { CalendarScreen } from './screens/CalendarScreen';
 import { ClockScreen } from './screens/ClockScreen';
+import { DashboardScreen } from './screens/DashboardScreen';
 import { EntryScreen } from './screens/EntryScreen';
 import { SettingsScreen } from './screens/SettingsScreen';
 import { TotalsScreen } from './screens/TotalsScreen';
@@ -118,6 +119,8 @@ function ScreenFor({ id, onSignedOut }: { readonly id: RouteId; readonly onSigne
   switch (id) {
     case 'clock':
       return <ClockScreen />;
+    case 'home':
+      return <DashboardScreen />;
     case 'entry':
       return <EntryScreen />;
     case 'calendar':

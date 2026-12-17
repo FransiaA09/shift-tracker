@@ -82,6 +82,14 @@
   --wp-7: #be185d;
   --wp-8: #4b5563;
 
+  /*
+   * Chart series (T4.4). Non-text contrast on --color-surface (WCAG 1.4.11, 3:1), computed:
+   * gross (primary) about 10:1 and net #b45309 about 5:1 in light mode; the dark pair is >= 8:1.
+   * Workplace colours are user-chosen, so they are used only as outlined non-text markers.
+   */
+  --chart-gross: var(--color-primary);
+  --chart-net: #b45309;
+
   /* Shape, depth and size. */
   --radius-sm: 0.375rem;
   --radius-md: 0.75rem;
@@ -141,6 +149,7 @@
     --color-pending-text: #ffe09a;
     --color-header-text: #ffffff;
     --color-header-muted: #d4d1ff;
+    --chart-net: #f3a43c;
     --gradient-header: linear-gradient(135deg, #1c1847 0%, #2b2670 60%, #3d2c6e 100%);
     --gradient-hero: radial-gradient(circle at 50% 35%, #3a3770 0%, #2a2756 55%, #1f1c40 100%);
     --gradient-hero-running: radial-gradient(circle at 50% 35%, #5a4420 0%, #43321a 55%, #2f2414 100%);

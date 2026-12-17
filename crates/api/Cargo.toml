@@ -36,6 +36,11 @@ rpassword = { version = "=7.5.5", default-features = false }
 jiff = { version = "=1.0.3", default-features = false, features = ["std", "tzdb-bundle-always"] }
 # Parameters (minimum wage) and, later, the totals engine (ADR-0004).
 shift-rules = { path = "../rules" }
+# T4.3 monthly PDF (ADR-0005 option 2, spike T2.8): Typst as a library, World with one template,
+# one data file and embedded fonts only (no disk, no network, no clock).
+typst = { version = "=0.15.1" }
+typst-pdf = { version = "=0.15.1" }
+typst-layout = { version = "=0.15.1" }
 
 [dev-dependencies]
 tokio = { version = "=1.54.2", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }

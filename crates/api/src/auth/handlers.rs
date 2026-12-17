@@ -57,6 +57,8 @@ pub enum ApiError {
     },
     /// 410: the shift was deleted; a replayed PUT must not bring it back.
     ShiftDeleted,
+    /// 409 with the given code (state conflicts such as `month_closed`).
+    Conflict(&'static str),
     Internal,
 }
 
@@ -100,6 +102,13 @@ fn message(code: &str) -> &'static str {
         "invalid_note" => "note must be at most 2000 characters",
         "invalid_query" => "query parameters are missing or invalid",
         "params_not_available" => "no tax parameters are in force for this period",
+        "invalid_kind" => "kind must be vacation or sick",
+        "day_mark_not_found" => "no such day mark",
+        "day_mark_exists" => "this day already has a mark of this kind",
+        "database_not_empty" => {
+            "import needs an empty database (no workplaces, shifts or other records)"
+        }
+        "invalid_import" => "import file is not a valid export of this app",
         _ => "internal error",
     }
 }
@@ -118,6 +127,7 @@ impl IntoResponse for ApiError {
             Self::NotFound(code) => (StatusCode::NOT_FOUND, code),
             Self::OpenShiftExists { .. } => (StatusCode::CONFLICT, "open_shift_exists"),
             Self::ShiftDeleted => (StatusCode::GONE, "shift_deleted"),
+            Self::Conflict(code) => (StatusCode::CONFLICT, code),
             Self::Internal => (StatusCode::INTERNAL_SERVER_ERROR, "internal"),
         };
         let open_shift_id = match &self {

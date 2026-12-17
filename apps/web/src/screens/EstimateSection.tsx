@@ -1,10 +1,9 @@
-import { useCallback, useId, useState } from 'react';
-import type { EstimateMonth, EstimateYear, MonthEstimate, Workplace, WorkplaceId, WorkplaceLines } from '../api/types';
+import { useCallback, useState } from 'react';
+import type { EstimateMonth, MonthEstimate, Workplace, WorkplaceId, WorkplaceLines } from '../api/types';
 import { errorMessage } from '../errors';
 import { useAsync, type AsyncState } from '../hooks/useAsync';
 import { t } from '../i18n';
 import { formatAgorot } from '../lib/money';
-import { formatMonthTitle } from '../lib/time';
 import { useServices } from '../services';
 
 /*
@@ -19,12 +18,6 @@ export function useEstimate(month: string) {
   return useAsync(loader, month);
 }
 
-function useEstimateYear(year: number) {
-  const { api } = useServices();
-  const loader = useCallback(() => api.estimateYear(year), [api, year]);
-  return useAsync(loader, String(year));
-}
-
 type Model = 'combined' | 'per_employer';
 
 function nameOf(workplaces: readonly Workplace[], id: WorkplaceId): { name: string; colour: string } {
@@ -37,7 +30,7 @@ function Money({ agorot }: { readonly agorot: number }) {
 }
 
 /** "Credit points missing": a pointer to settings and no figure at all (no guessed point count). */
-function MissingCreditPoints({ year }: { readonly year: number }) {
+export function MissingCreditPoints({ year }: { readonly year: number }) {
   return (
     <div className="estimate-missing">
       <p>{t('estimate.missing_credit_points', { year })}</p>
@@ -48,7 +41,7 @@ function MissingCreditPoints({ year }: { readonly year: number }) {
   );
 }
 
-function UnverifiedNote({ params }: { readonly params: readonly string[] }) {
+export function UnverifiedNote({ params }: { readonly params: readonly string[] }) {
   return params.length > 0 ? <p className="hint">{t('estimate.unverified')}</p> : null;
 }
 
@@ -175,117 +168,5 @@ export function MonthEstimateCard({
       {estimate.status === 'error' && <p role="alert">{errorMessage(estimate.error)}</p>}
       {estimate.status === 'ok' && <MonthEstimateBody key={estimate.data.month} data={estimate.data} workplaces={workplaces} />}
     </article>
-  );
-}
-
-/** Annual section: closed by default, loaded only when opened (and again each time it is reopened). */
-export function YearEstimateSection({ year }: { readonly year: number }) {
-  const [open, setOpen] = useState(false);
-  const uid = useId();
-  return (
-    <section className="card" aria-labelledby={`${uid}-toggle`}>
-      <button
-        id={`${uid}-toggle`}
-        type="button"
-        className="button button-secondary"
-        aria-expanded={open}
-        aria-controls={`${uid}-body`}
-        onClick={() => {
-          setOpen((v) => !v);
-        }}
-      >
-        {t('estimate.year_show', { year })}
-      </button>
-      {open && (
-        <div id={`${uid}-body`}>
-          <YearEstimateBody year={year} />
-        </div>
-      )}
-    </section>
-  );
-}
-
-function YearEstimateBody({ year }: { readonly year: number }) {
-  const state = useEstimateYear(year);
-  if (state.status === 'loading') {
-    return <p role="status">{t('common.loading')}</p>;
-  }
-  if (state.status === 'error') {
-    return <p role="alert">{errorMessage(state.error)}</p>;
-  }
-  return <YearEstimateView data={state.data} />;
-}
-
-function YearEstimateView({ data }: { readonly data: EstimateYear }) {
-  if (data.missing_inputs.includes('credit_points')) {
-    return <MissingCreditPoints year={data.year} />;
-  }
-  const annual = data.annual_estimate;
-  return (
-    <>
-      <h3 className="card-title">{t('estimate.year_title', { year: data.year })}</h3>
-      <p className="hint">{t('estimate.notice')}</p>
-      {data.months.length === 0 ? (
-        <p>{t('estimate.year_empty')}</p>
-      ) : (
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">{t('estimate.month')}</th>
-              <th scope="col">{t('estimate.gross')}</th>
-              <th scope="col">{t('estimate.total_deductions')}</th>
-              <th scope="col">{t('estimate.net')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.months.map((m) => (
-              <tr key={m.month}>
-                <th scope="row">{formatMonthTitle(m.month)}</th>
-                <td>
-                  <Money agorot={m.gross} />
-                </td>
-                <td>
-                  <Money agorot={m.total_deductions} />
-                </td>
-                <td>
-                  <Money agorot={m.net} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      {annual !== null && (
-        <dl className="stats">
-          <dt>{t('estimate.year_liability')}</dt>
-          <dd>
-            <Money agorot={annual.liability.estimated_tax} />
-          </dd>
-          <dt>{t('estimate.year_withheld')}</dt>
-          <dd>
-            <Money agorot={annual.withheld} />
-          </dd>
-          {annual.outcome === 'expected_refund' && (
-            <>
-              <dt className="stat-strong">{t('estimate.year_refund')}</dt>
-              <dd className="stat-strong">
-                {/* Sign shown as words; the magnitude is the server's difference (display only). */}
-                <Money agorot={Math.abs(annual.difference)} />
-              </dd>
-            </>
-          )}
-          {annual.outcome === 'balance_due' && (
-            <>
-              <dt className="stat-strong">{t('estimate.year_balance_due')}</dt>
-              <dd className="stat-strong">
-                <Money agorot={Math.abs(annual.difference)} />
-              </dd>
-            </>
-          )}
-        </dl>
-      )}
-      {annual?.outcome === 'even' && <p>{t('estimate.year_even')}</p>}
-      <UnverifiedNote params={data.unverified_params} />
-    </>
   );
 }

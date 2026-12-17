@@ -42,17 +42,34 @@ export class NetworkError extends Error {
   }
 }
 
+export type ExportFormat = 'json' | 'csv';
+
+export interface DownloadedFile {
+  readonly blob: Blob;
+  readonly filename: string | null;
+}
+
+/** The file name of a `Content-Disposition` header (plain `filename=` only), without any path part. */
+export function filenameFrom(header: string | null): string | null {
+  if (header === null) {
+    return null;
+  }
+  const match = /filename\s*=\s*"?([^";]+)"?/i.exec(header);
+  const name = match?.[1]?.trim().split(/[\\/]/).pop() ?? '';
+  return name === '' ? null : name;
+}
+
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
 /** Thin typed client for docs/api-contract.md. Same origin: Vercel or Caddy forwards /api/*. */
 export function createApi(fetchImpl: FetchLike) {
-  async function request(method: string, path: string, body?: unknown): Promise<Response> {
+  async function request(method: string, path: string, body?: unknown, accept = 'application/json'): Promise<Response> {
     const init: RequestInit = {
       method,
       credentials: 'same-origin',
       // Every answer is live data (e.g. the estimate right after a credit-point change): never the HTTP cache.
       cache: 'no-store',
-      headers: body === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
+      headers: body === undefined ? { accept } : { accept, 'content-type': 'application/json' },
     };
     if (body !== undefined) {
       init.body = JSON.stringify(body);
@@ -85,6 +102,12 @@ export function createApi(fetchImpl: FetchLike) {
 
   async function empty(method: string, path: string, body?: unknown): Promise<void> {
     await request(method, path, body);
+  }
+
+  /** A file answer (export, PDF): the body as a blob and the server's file name when it sends one. */
+  async function file(path: string, accept: string): Promise<DownloadedFile> {
+    const response = await request('GET', path, undefined, accept);
+    return { blob: await response.blob(), filename: filenameFrom(response.headers.get('content-disposition')) };
   }
 
   const enc = encodeURIComponent;
@@ -136,6 +159,12 @@ export function createApi(fetchImpl: FetchLike) {
     estimate: (month: string) => json<EstimateMonth>('GET', `/api/estimate?month=${enc(month)}`),
     estimateYear: (year: number) => json<EstimateYear>('GET', `/api/estimate/year?year=${year}`),
     holidays: (year: number) => json<Holiday[]>('GET', `/api/holidays?year=${year}`),
+
+    /** Full data export (T4.5), same-origin with the session cookie. */
+    exportData: (format: ExportFormat) =>
+      file(`/api/export?format=${format}`, format === 'csv' ? 'text/csv' : 'application/json'),
+    /** The month's Hebrew PDF, built from live data (D19). */
+    monthPdf: (month: string) => file(`/api/months/${enc(month)}/pdf`, 'application/pdf'),
   };
 }
 

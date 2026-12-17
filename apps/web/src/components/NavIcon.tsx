@@ -25,6 +25,7 @@ export function NavIcon({ id }: { readonly id: RouteId }) {
           <path d="M12 7v5l3 2" />
         </>
       )}
+      {id === 'home' && <path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5" />}
       {id === 'calendar' && (
         <>
           <rect x="3" y="5" width="18" height="16" rx="2" />

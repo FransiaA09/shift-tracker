@@ -63,7 +63,7 @@ Paths with no owner yet (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `den
 | T3.2 | Bituach Leumi and health tax with checkboxes; fixed monthly travel amount; bonus entries | rules-engineer, frontend-engineer | T3.1 | Threshold and ceiling edge tests pass; the over-cap travel flag is tested; a bonus raises that month's gross and deductions | done — rules `deductions.rs` (BL/health edges, travel over-cap flag, bonus test, golden net ₪7,930.48 rechecked by hand); API migration 0008, tax profile, travel history, bonuses; web screens |
 | T3.3 | Tax profile screen: credit points and per-workplace checkboxes | frontend-engineer | T3.2 | Changing the credit-point count updates the estimate immediately | done — tax profile in settings; workplace flags, main employer, travel history; bonuses and net-estimate card on the totals screen (credit-point change → fresh estimate, tested) |
 | T3.4 | Combined-income tax (D5), per-employer comparison model, annual-liability estimate | rules-engineer | T3.1 | Credit points applied once; deductions split by income share; comparison model behind one interface; annual estimate shown apart from withholding | done — `combined.rs` (combined + per-employer models behind `MonthlyTaxModel`), `annual.rs`; `GET /api/estimate`, `/api/estimate/year`; two-workplace golden (net ₪10,854.94) rechecked by hand; params 2026.3 (47 % secondary rate) |
-| T3.5 | Payslip reconciliation screen; choose models by data | rules-engineer, frontend-engineer | T3.4 + payslips | Variance per payslip line; chosen model's gap reported on at least three payslips, for owner acceptance | blocked — needs the owner's real payslips (at least three) |
+| T3.5 | Payslip reconciliation screen; choose models by data | rules-engineer, frontend-engineer | T3.4 + payslips | Variance per payslip line; chosen model's gap reported on at least three payslips, for owner acceptance | dropped (D19) |
 
 **Gate G3 (removed by D14; payslip check folded into G4):** owner reviews the engine's gap to each real payslip and accepts it (D4).
 
@@ -71,14 +71,14 @@ Paths with no owner yet (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `den
 
 | ID | Task | Agent | Needs | Done when | Status |
 | --- | --- | --- | --- | --- | --- |
-| T4.1 | Leave ledger: entitlements, seniority years, balances | rules-engineer, frontend-engineer | T0.3 | Vacation and sick balances per workplace match the contract; accrual caps are tested | in-progress — rules done (`leave.rs`, 23 tests; golden 12.51 vacation / 22 sick days rechecked by hand; C9 resolved with the law-based default, params 2026.4); API storage and screen next; contract check needs the owner's contract values or a payslip leave line |
-| T4.2 | Monthly close: immutable snapshot and revisions | backend-engineer | T3.5 | A closed month is unchanged after a rate change; a revision keeps the old row | todo |
-| T4.3 | Hebrew PDF generated from the snapshot | backend-engineer | T2.8, T4.2 | Checked by text extraction and page images; owner approves the layout | todo |
-| T4.4 | Dashboard home: income before and after tax, hours per workplace, week and month | frontend-engineer | T4.2 | Numbers equal the snapshot; workplace colours pass contrast | todo |
-| T4.5 | Yearly view and CSV and JSON export | frontend-engineer, backend-engineer | T4.2 | An export re-imports into an empty database without loss | todo |
+| T4.1 | Vacation and sick day marks on the calendar (D18: no balances or accrual) | backend-engineer, frontend-engineer | T2.5 | A day can be marked vacation or sick, edited and removed; the mark shows on the calendar; pay is unchanged | in-progress — API done (`/api/day-marks`, migration 0009); calendar UI not started |
+| T4.2 | Monthly close: immutable snapshot and revisions | backend-engineer | T3.5 | A closed month is unchanged after a rate change; a revision keeps the old row | dropped (D19) |
+| T4.3 | Hebrew PDF generated from the snapshot | backend-engineer | T2.8, T4.2 | Checked by text extraction and page images; owner approves the layout | review — `GET /api/months/{YYYY-MM}/pdf` (Typst, live data, estimate labelled); sample checked visually and by hand (net ₪1,668.70); owner approval = G4 |
+| T4.4 | Dashboard home: income before and after tax, hours per workplace, week and month | frontend-engineer | T4.2 | Numbers equal the snapshot; workplace colours pass contrast | done — "בית" tab `#/home`: month before/after tax, week and month hours per workplace, SVG year chart with table; axe clean; 49 targeted tests |
+| T4.5 | Yearly view and CSV and JSON export | frontend-engineer, backend-engineer | T4.2 | An export re-imports into an empty database without loss | done — yearly view in totals (`#/reports/YYYY`); `/api/export?format=json|csv`, `/api/import` into an empty DB with round-trip test; download buttons |
 | T4.6 | Release 2 to production | qa-devops | T4.1–T4.5 | Deploy checklist passed, rollback rehearsed, backup taken just before | todo |
 
-**Gate G4:** owner closes one real month and approves the PDF.
+**Gate G4:** owner approves the PDF of one real month (D19; monthly close dropped).
 
 ## Phase 5: hardening
 

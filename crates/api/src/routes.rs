@@ -2,7 +2,7 @@
 //! route goes in the `private` router behind the session middleware (401 without a valid cookie).
 //! Every request first passes the origin-secret check (`origin.rs`, ADR-0002) when configured.
 
-use axum::extract::State;
+use axum::extract::{DefaultBodyLimit, State};
 use axum::http::StatusCode;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, post, put};
@@ -11,8 +11,12 @@ use serde::Serialize;
 
 use crate::auth::handlers;
 use crate::{
-    AppState, bonuses, estimate, holidays, origin, shifts, tax_profile, totals, travel, workplaces,
+    AppState, bonuses, day_marks, estimate, export, holidays, origin, pdf, shifts, tax_profile,
+    totals, travel, workplaces,
 };
+
+/// Largest accepted import body (a JSON export of many years stays far below it).
+const IMPORT_MAX_BYTES: usize = 64 * 1024 * 1024;
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct Health {
@@ -63,6 +67,14 @@ pub fn router(state: AppState) -> Router {
             "/api/bonuses/{id}",
             put(bonuses::update).delete(bonuses::delete),
         )
+        .route(
+            "/api/day-marks",
+            get(day_marks::list).post(day_marks::create),
+        )
+        .route(
+            "/api/day-marks/{id}",
+            put(day_marks::update).delete(day_marks::delete),
+        )
         .route("/api/shifts", get(shifts::list))
         .route("/api/shifts/open", get(shifts::open))
         .route("/api/shifts/{id}", put(shifts::put).delete(shifts::delete))
@@ -70,6 +82,12 @@ pub fn router(state: AppState) -> Router {
         .route("/api/totals", get(totals::get))
         .route("/api/estimate", get(estimate::month))
         .route("/api/estimate/year", get(estimate::year))
+        .route("/api/months/{month}/pdf", get(pdf::month))
+        .route("/api/export", get(export::export))
+        .route(
+            "/api/import",
+            post(export::import).layer(DefaultBodyLimit::max(IMPORT_MAX_BYTES)),
+        )
         .route_layer(from_fn_with_state(state.clone(), handlers::require_session));
 
     Router::new()

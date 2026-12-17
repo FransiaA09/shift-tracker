@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { agorotToInput, formatAgorot, formatBasisPoints, parseShekelsToAgorot } from './money';
+import { agorotToInput, formatAgorot, formatBasisPoints, formatShekelsAxis, parseShekelsToAgorot } from './money';
 
 describe('money', () => {
   it('formats integer agorot as shekels', () => {
@@ -27,5 +27,11 @@ describe('money', () => {
   it('formats overtime basis points as a percentage', () => {
     expect(formatBasisPoints(12_500)).toBe('125%');
     expect(formatBasisPoints(15_000)).toBe('150%');
+  });
+
+  it('formats chart axis values as whole shekels without a sign', () => {
+    expect(formatShekelsAxis(500_000)).toBe('5,000');
+    expect(formatShekelsAxis(0)).toBe('0');
+    expect(formatShekelsAxis(12_345)).toBe('123');
   });
 });
