@@ -235,4 +235,79 @@ describe('workplaces screen', () => {
     await screen.findByText(t('workplaces.rate_deleted'));
     expect(server.state.rates.get(1)).toEqual([{ effective_from: '2026-01-01', hourly_rate_agorot: 5300 }]);
   });
+
+  it('saves the net-estimate flags; only one workplace is the main employer', async () => {
+    const server = createFakeServer();
+    server.state.workplaces.push(workplaceFixture({ main_employer: true }), workplaceFixture({ id: 2, name: 'Beta' }));
+    await renderApp(server);
+    expect(await screen.findAllByText(t('workplaces.main_employer_badge'))).toHaveLength(1);
+    const beta = screen.getByRole('heading', { name: /Beta/ }).closest('article');
+    if (beta === null) throw new Error('card missing');
+    fireEvent.click(within(beta).getByRole('button', { name: t('common.edit') }));
+    const ni = screen.getByLabelText<HTMLInputElement>(t('workplaces.ni_enabled'));
+    expect(ni.checked).toBe(true);
+    fireEvent.click(ni);
+    fireEvent.click(screen.getByLabelText(t('workplaces.health_enabled')));
+    fireEvent.click(screen.getByLabelText(t('workplaces.shift_work_credit')));
+    fireEvent.click(screen.getByLabelText(t('workplaces.main_employer')));
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    await screen.findByRole('heading', { name: /Beta/ });
+    const put = server.state.calls.find((c) => c.method === 'PUT');
+    expect(put?.body).toMatchObject({ ni_enabled: false, health_enabled: false, shift_work_credit_enabled: true, main_employer: true });
+    // Travel untouched: the amount is left out so the server keeps the history.
+    expect(put?.body).not.toHaveProperty('travel_monthly_agorot');
+    await waitFor(() => {
+      const badges = screen.getAllByText(t('workplaces.main_employer_badge'));
+      expect(badges).toHaveLength(1);
+      expect(badges[0]?.closest('article')?.textContent).toContain('Beta');
+    });
+  });
+
+  it('adds, edits and deletes travel amounts in the history (0 allowed)', async () => {
+    const server = createFakeServer();
+    server.state.workplaces.push(workplaceFixture({ travel_enabled: true }));
+    server.state.travel.set(1, [{ effective_from: '2025-01-01', monthly_amount_agorot: 20_000 }]);
+    await renderApp(server);
+    fireEvent.click(await screen.findByRole('button', { name: t('workplaces.travel_history') }));
+    await screen.findByRole('table');
+    expect(screen.getByText(t('workplaces.travel_history_hint'))).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(t('workplaces.effective_from')), { target: { value: '2026-06-01' } });
+    fireEvent.change(screen.getByLabelText(t('workplaces.travel_monthly')), { target: { value: '0' } });
+    fireEvent.click(screen.getByRole('button', { name: t('workplaces.add_travel') }));
+    await screen.findByText(t('workplaces.travel_added'));
+    expect(server.state.travel.get(1)).toContainEqual({ effective_from: '2026-06-01', monthly_amount_agorot: 0 });
+    await waitFor(() => {
+      expect(screen.getAllByRole('row')).toHaveLength(3);
+    });
+
+    // Newest first: the second edit button is the 2025 row.
+    const editOldest = screen.getAllByRole('button', { name: t('common.edit') })[1];
+    if (editOldest === undefined) throw new Error('no edit button');
+    fireEvent.click(editOldest);
+    fireEvent.change(screen.getByDisplayValue('200.00'), { target: { value: '250' } });
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    await screen.findByText(t('workplaces.travel_saved'));
+    expect(server.state.travel.get(1)).toContainEqual({ effective_from: '2025-01-01', monthly_amount_agorot: 25_000 });
+
+    const deleteNewest = screen.getAllByRole('button', { name: t('common.delete') })[0];
+    if (deleteNewest === undefined) throw new Error('no delete button');
+    fireEvent.click(deleteNewest);
+    await screen.findByText(t('workplaces.travel_deleted'));
+    expect(server.state.travel.get(1)).toEqual([{ effective_from: '2025-01-01', monthly_amount_agorot: 25_000 }]);
+  });
+
+  it('shows the travel amount in force on the card and starts the history on create', async () => {
+    const server = createFakeServer();
+    await renderApp(server);
+    fireEvent.click(await screen.findByRole('button', { name: t('workplaces.add') }));
+    fireEvent.change(screen.getByLabelText(t('workplaces.name')), { target: { value: 'Bus Co' } });
+    fireEvent.change(screen.getByLabelText(t('workplaces.start_date')), { target: { value: '2026-03-01' } });
+    fireEvent.click(screen.getByLabelText(t('workplaces.travel_enabled')));
+    fireEvent.change(screen.getByLabelText(t('workplaces.travel_monthly')), { target: { value: '213' } });
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    const card = (await screen.findByRole('heading', { name: 'Bus Co' })).closest('article');
+    if (card === null) throw new Error('card missing');
+    expect(within(card).getByText(t('workplaces.travel_current'), { exact: false })).toBeTruthy();
+    expect(server.state.travel.get(101)).toEqual([{ effective_from: '2026-03-01', monthly_amount_agorot: 21_300 }]);
+  });
 });

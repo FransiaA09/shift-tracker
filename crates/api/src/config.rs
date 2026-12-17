@@ -5,6 +5,8 @@
 //! | `SHIFT_API_BIND`          | no       | `127.0.0.1:8080` | Socket address to listen on              |
 //! | `SHIFT_API_DATABASE_PATH` | yes      | —                | Path of the SQLite file (created if new) |
 //! | `SHIFT_API_LOG_LEVEL`     | no       | `info`           | `error`, `warn`, `info`, `debug`, `trace` |
+//! | `SHIFT_API_ORIGIN_SECRET` | no       | none (no check)  | Required `x-origin-secret` value, ≥ 32 bytes (ADR-0002) |
+//! | `SHIFT_API_ORIGIN_SECRET_PREVIOUS` | no | none        | Also accepted during rotation; needs the one above |
 //! Error messages name the variable but never echo its value, so a future secret variable
 //! cannot leak into the logs through a parse error.
 
@@ -14,9 +16,13 @@ use std::path::PathBuf;
 
 use tracing::Level;
 
+use crate::origin::{MIN_SECRET_BYTES, OriginSecrets};
+
 pub const ENV_BIND: &str = "SHIFT_API_BIND";
 pub const ENV_DATABASE_PATH: &str = "SHIFT_API_DATABASE_PATH";
 pub const ENV_LOG_LEVEL: &str = "SHIFT_API_LOG_LEVEL";
+pub const ENV_ORIGIN_SECRET: &str = "SHIFT_API_ORIGIN_SECRET";
+pub const ENV_ORIGIN_SECRET_PREVIOUS: &str = "SHIFT_API_ORIGIN_SECRET_PREVIOUS";
 
 const DEFAULT_BIND: &str = "127.0.0.1:8080";
 
@@ -25,6 +31,8 @@ pub struct Config {
     pub bind: SocketAddr,
     pub database_path: PathBuf,
     pub log_level: Level,
+    /// Digests only; `Debug` never shows a secret.
+    pub origin_secrets: OriginSecrets,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -89,10 +97,28 @@ impl Config {
             Some(v) => parse_level(&v).ok_or(ConfigError::Invalid(ENV_LOG_LEVEL))?,
         };
 
+        let mut secret = |name: &'static str| -> Result<Option<String>, ConfigError> {
+            match lookup(name).map(|v| v.trim().to_owned()) {
+                None => Ok(None),
+                Some(v) if v.is_empty() => Ok(None),
+                Some(v) if v.len() < MIN_SECRET_BYTES => Err(ConfigError::Invalid(name)),
+                Some(v) => Ok(Some(v)),
+            }
+        };
+        let current = secret(ENV_ORIGIN_SECRET)?;
+        let previous = secret(ENV_ORIGIN_SECRET_PREVIOUS)?;
+        let origin_secrets = match (current, previous) {
+            (None, None) => OriginSecrets::none(),
+            (None, Some(_)) => return Err(ConfigError::Missing(ENV_ORIGIN_SECRET)),
+            (Some(c), None) => OriginSecrets::new(&[c]),
+            (Some(c), Some(p)) => OriginSecrets::new(&[c, p]),
+        };
+
         Ok(Self {
             bind,
             database_path: PathBuf::from(database_path),
             log_level,
+            origin_secrets,
         })
     }
 }
@@ -127,6 +153,35 @@ mod tests {
         assert_eq!(c.bind, "127.0.0.1:8080".parse().unwrap());
         assert_eq!(c.database_path, PathBuf::from("/data/shift.db"));
         assert_eq!(c.log_level, Level::INFO);
+        assert!(!c.origin_secrets.is_enabled());
+    }
+
+    #[test]
+    fn origin_secrets_are_read_checked_and_never_echoed() {
+        let good = "f".repeat(64);
+        let old = "e".repeat(64);
+        let c = from(&[(ENV_DATABASE_PATH, "x.db"), (ENV_ORIGIN_SECRET, &good)]).unwrap();
+        assert!(c.origin_secrets.accepts(Some(good.as_bytes())));
+        assert!(!c.origin_secrets.accepts(Some(old.as_bytes())));
+        assert!(!format!("{c:?}").contains(&good));
+
+        let c = from(&[
+            (ENV_DATABASE_PATH, "x.db"),
+            (ENV_ORIGIN_SECRET, &good),
+            (ENV_ORIGIN_SECRET_PREVIOUS, &old),
+        ])
+        .unwrap();
+        assert!(c.origin_secrets.accepts(Some(old.as_bytes())));
+
+        let short = from(&[(ENV_DATABASE_PATH, "x.db"), (ENV_ORIGIN_SECRET, "short")]);
+        assert_eq!(short, Err(ConfigError::Invalid(ENV_ORIGIN_SECRET)));
+        let only_previous = from(&[
+            (ENV_DATABASE_PATH, "x.db"),
+            (ENV_ORIGIN_SECRET_PREVIOUS, &old),
+        ]);
+        assert_eq!(only_previous, Err(ConfigError::Missing(ENV_ORIGIN_SECRET)));
+        let blank = from(&[(ENV_DATABASE_PATH, "x.db"), (ENV_ORIGIN_SECRET, "  ")]).unwrap();
+        assert!(!blank.origin_secrets.is_enabled());
     }
 
     #[test]

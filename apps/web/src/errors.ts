@@ -10,6 +10,9 @@ export function errorMessage(error: unknown): string {
     if (error.code === 'open_shift_exists') {
       return t('errors.open_shift_exists');
     }
+    if (error.code === 'params_not_available') {
+      return t('errors.params_not_available');
+    }
     if (error.status === 401) {
       return t('errors.unauthorized');
     }

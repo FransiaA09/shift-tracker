@@ -23,6 +23,7 @@ const EXPECTED_TABLES: &[&str] = &[
     "shift",
     "tax_parameters",
     "tax_profile",
+    "travel_history",
     "user",
     "workplace",
 ];
@@ -148,6 +149,39 @@ async fn each_down_migration_exactly_reverses_its_up_migration() {
             m.description
         );
     }
+}
+
+/// 0008 copies each workplace's monthly travel amount into the travel history from its start
+/// date, and its rollback keeps the workplace rows.
+#[tokio::test]
+async fn migration_0008_backfills_the_travel_history() {
+    let db = TempDb::new();
+    let pool = db.connect().await;
+    let migrator = db::migrator();
+    migrator.run_to(7, &pool).await.unwrap();
+    sqlx::query(
+        "INSERT INTO workplace (id, name, colour, schedule_type, week_days, start_date, \
+         ni_enabled, health_enabled, travel_enabled, travel_monthly_amount_agorot) VALUES \
+         (1, 'A', '#112233', 'shift_based', 6, '2025-03-01', 1, 1, 1, 22500), \
+         (2, 'B', '#112233', 'shift_based', 6, '2025-04-01', 1, 1, 0, 0)",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    migrator.run_to(8, &pool).await.unwrap();
+    let rows: Vec<(i64, String, i64)> = sqlx::query_as(
+        "SELECT workplace_id, effective_from, monthly_amount_agorot FROM travel_history",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(rows, vec![(1, "2025-03-01".to_owned(), 22_500)]);
+    migrator.undo(&pool, 7).await.unwrap();
+    let n: i64 = sqlx::query_scalar("SELECT count(*) FROM workplace")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(n, 2);
 }
 
 /// Rollback must also work with data present, including immutable snapshot and audit rows

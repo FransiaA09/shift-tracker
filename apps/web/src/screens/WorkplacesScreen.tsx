@@ -2,19 +2,24 @@ import { useCallback, useId, useState, type SyntheticEvent } from 'react';
 import type { ScheduleType, Workplace, WorkplaceInput } from '../api/types';
 import { Screen } from '../components/Screen';
 import { errorMessage } from '../errors';
-import { useAsync } from '../hooks/useAsync';
 import { t } from '../i18n';
 import { agorotToInput, formatAgorot, parseShekelsToAgorot } from '../lib/money';
-import { formatShortDate, jerusalemDate } from '../lib/time';
+import { jerusalemDate } from '../lib/time';
 import { useServices } from '../services';
 import { contractFieldsFrom, contractInput, ContractTermsSection, type ContractFields } from './ContractTerms';
 import { useWorkplaces } from './ClockScreen';
+import { HistoryPanel } from './HistoryPanel';
 
 const DEFAULT_COLOUR = '#1f6fb2';
 
-type Mode = { readonly kind: 'list' } | { readonly kind: 'add' } | { readonly kind: 'edit'; readonly workplace: Workplace } | { readonly kind: 'rates'; readonly workplace: Workplace };
+type Mode =
+  | { readonly kind: 'list' }
+  | { readonly kind: 'add' }
+  | { readonly kind: 'edit'; readonly workplace: Workplace }
+  | { readonly kind: 'rates'; readonly workplace: Workplace }
+  | { readonly kind: 'travel'; readonly workplace: Workplace };
 
-/** Workplace manager (T2.1): add, edit, archive, rate history, schedule type (D7). */
+/** Workplace manager (T2.1, T3.2): add, edit, archive, rate and travel history, schedule type (D7), net-estimate flags. */
 export function WorkplacesScreen() {
   const workplaces = useWorkplaces();
   const [mode, setMode] = useState<Mode>({ kind: 'list' });
@@ -40,12 +45,16 @@ export function WorkplacesScreen() {
           onRates={(w) => {
             setMode({ kind: 'rates', workplace: w });
           }}
+          onTravel={(w) => {
+            setMode({ kind: 'travel', workplace: w });
+          }}
           onArchived={workplaces.reload}
         />
       )}
       {mode.kind === 'add' && <WorkplaceForm onDone={back} />}
       {mode.kind === 'edit' && <WorkplaceForm initial={mode.workplace} onDone={back} />}
       {mode.kind === 'rates' && <RatesPanel workplace={mode.workplace} onDone={back} />}
+      {mode.kind === 'travel' && <TravelPanel workplace={mode.workplace} onDone={back} />}
     </Screen>
   );
 }
@@ -59,12 +68,14 @@ function WorkplaceList({
   onAdd,
   onEdit,
   onRates,
+  onTravel,
   onArchived,
 }: {
   readonly workplaces: readonly Workplace[];
   readonly onAdd: () => void;
   readonly onEdit: (w: Workplace) => void;
   readonly onRates: (w: Workplace) => void;
+  readonly onTravel: (w: Workplace) => void;
   readonly onArchived: () => void;
 }) {
   const active = workplaces.filter((w) => !w.archived);
@@ -78,7 +89,7 @@ function WorkplaceList({
       <ul className="plain-list card-list">
         {active.map((w) => (
           <li key={w.id}>
-            <WorkplaceCard workplace={w} onEdit={onEdit} onRates={onRates} onArchived={onArchived} />
+            <WorkplaceCard workplace={w} onEdit={onEdit} onRates={onRates} onTravel={onTravel} onArchived={onArchived} />
           </li>
         ))}
       </ul>
@@ -103,11 +114,13 @@ function WorkplaceCard({
   workplace: w,
   onEdit,
   onRates,
+  onTravel,
   onArchived,
 }: {
   readonly workplace: Workplace;
   readonly onEdit: (w: Workplace) => void;
   readonly onRates: (w: Workplace) => void;
+  readonly onTravel: (w: Workplace) => void;
   readonly onArchived: () => void;
 }) {
   const { api } = useServices();
@@ -118,6 +131,7 @@ function WorkplaceCard({
       <h2 className="card-title">
         <span className="chip-dot" style={{ backgroundColor: w.colour }} />
         {w.name}
+        {w.main_employer && <span className="badge badge-primary">{t('workplaces.main_employer_badge')}</span>}
       </h2>
       <p className="hint">
         {scheduleLabel(w.schedule_type)} · {t('workplaces.week_days_value', { days: w.week_days })}
@@ -134,6 +148,11 @@ function WorkplaceCard({
       {w.below_minimum_wage === true && (
         <p className="warning" role="note">
           {t('workplaces.below_minimum_wage')}
+        </p>
+      )}
+      {w.travel_enabled && (
+        <p>
+          {t('workplaces.travel_current')} <bdi>{formatAgorot(w.travel_monthly_agorot)}</bdi>
         </p>
       )}
       <div className="button-row">
@@ -154,6 +173,15 @@ function WorkplaceCard({
           }}
         >
           {t('workplaces.rates')}
+        </button>
+        <button
+          type="button"
+          className="button button-secondary"
+          onClick={() => {
+            onTravel(w);
+          }}
+        >
+          {t('workplaces.travel_history')}
         </button>
         {confirmArchive ? (
           <button
@@ -199,6 +227,8 @@ interface FormFields {
   travelMonthly: string;
   niEnabled: boolean;
   healthEnabled: boolean;
+  shiftWorkCredit: boolean;
+  mainEmployer: boolean;
   rate: string;
   /** Edit mode: from which date a changed hourly rate applies. */
   rateFrom: string;
@@ -223,6 +253,8 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
     travelMonthly: initial === undefined ? '' : agorotToInput(initial.travel_monthly_agorot),
     niEnabled: initial?.ni_enabled ?? true,
     healthEnabled: initial?.health_enabled ?? true,
+    shiftWorkCredit: initial?.shift_work_credit_enabled ?? false,
+    mainEmployer: initial?.main_employer ?? false,
     rate: initial?.current_rate_agorot == null ? '' : agorotToInput(initial.current_rate_agorot),
     rateFrom: jerusalemDate(new Date(now())),
   }));
@@ -260,9 +292,12 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
       start_date: f.startDate,
       daily_standard_minutes: hours === null ? null : Math.round(hours * 60),
       travel_enabled: f.travelEnabled,
-      travel_monthly_agorot: f.travelEnabled ? travel : 0,
+      // Absent = keep the travel history as it is; a changed amount is written by the server (contract).
+      ...(f.travelEnabled && travel !== (initial?.travel_monthly_agorot ?? 0) ? { travel_monthly_agorot: travel } : {}),
       ni_enabled: f.niEnabled,
       health_enabled: f.healthEnabled,
+      shift_work_credit_enabled: f.shiftWorkCredit,
+      main_employer: f.mainEmployer,
       ...terms.value,
     };
     setBusy(true);
@@ -442,32 +477,70 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
             type="text"
             inputMode="decimal"
             value={f.travelMonthly}
+            aria-describedby={initial === undefined ? undefined : id('travel-hint')}
             onChange={(e) => {
               patch({ travelMonthly: e.target.value });
             }}
           />
+          {initial !== undefined && (
+            <p id={id('travel-hint')} className="hint">
+              {t('workplaces.travel_edit_hint')}
+            </p>
+          )}
         </div>
       )}
-      <label className="choice">
-        <input
-          type="checkbox"
-          checked={f.niEnabled}
-          onChange={(e) => {
-            patch({ niEnabled: e.target.checked });
-          }}
-        />
-        {t('workplaces.ni_enabled')}
-      </label>
-      <label className="choice">
-        <input
-          type="checkbox"
-          checked={f.healthEnabled}
-          onChange={(e) => {
-            patch({ healthEnabled: e.target.checked });
-          }}
-        />
-        {t('workplaces.health_enabled')}
-      </label>
+      <fieldset className="fieldset">
+        <legend>{t('workplaces.net_inputs')}</legend>
+        <p className="hint">{t('workplaces.net_inputs_hint')}</p>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={f.niEnabled}
+            onChange={(e) => {
+              patch({ niEnabled: e.target.checked });
+            }}
+          />
+          {t('workplaces.ni_enabled')}
+        </label>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={f.healthEnabled}
+            onChange={(e) => {
+              patch({ healthEnabled: e.target.checked });
+            }}
+          />
+          {t('workplaces.health_enabled')}
+        </label>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={f.shiftWorkCredit}
+            aria-describedby={id('shift-credit-hint')}
+            onChange={(e) => {
+              patch({ shiftWorkCredit: e.target.checked });
+            }}
+          />
+          {t('workplaces.shift_work_credit')}
+        </label>
+        <p id={id('shift-credit-hint')} className="hint">
+          {t('workplaces.shift_work_credit_hint')}
+        </p>
+        <label className="choice">
+          <input
+            type="checkbox"
+            checked={f.mainEmployer}
+            aria-describedby={id('main-hint')}
+            onChange={(e) => {
+              patch({ mainEmployer: e.target.checked });
+            }}
+          />
+          {t('workplaces.main_employer')}
+        </label>
+        <p id={id('main-hint')} className="hint">
+          {t('workplaces.main_employer_hint')}
+        </p>
+      </fieldset>
       {error !== null && (
         <p className="error" role="alert">
           {error}
@@ -486,195 +559,73 @@ function WorkplaceForm({ initial, onDone }: { readonly initial?: Workplace; read
 }
 
 function RatesPanel({ workplace, onDone }: { readonly workplace: Workplace; readonly onDone: () => void }) {
-  const { api, now } = useServices();
-  const uid = useId();
-  const loader = useCallback(() => api.listRates(workplace.id), [api, workplace.id]);
-  const rates = useAsync(loader, String(workplace.id));
-  const [from, setFrom] = useState(() => jerusalemDate(new Date(now())));
-  const [amount, setAmount] = useState('');
-  const [message, setMessage] = useState<string | null>(null);
+  const { api } = useServices();
   const [belowMinimum, setBelowMinimum] = useState(workplace.below_minimum_wage === true);
-  const [editing, setEditing] = useState<string | null>(null);
-  const [editAmount, setEditAmount] = useState('');
-
-  const refresh = async (text: string): Promise<void> => {
-    setMessage(text);
-    rates.reload();
-    // The minimum-wage flag is computed by the server; refresh it.
+  const load = useCallback(
+    async () => (await api.listRates(workplace.id)).map((r) => ({ effective_from: r.effective_from, amount_agorot: r.hourly_rate_agorot })),
+    [api, workplace.id],
+  );
+  // The minimum-wage flag is computed by the server; refresh it after every change.
+  const refresh = useCallback(async () => {
     const fresh = (await api.listWorkplaces()).find((w) => w.id === workplace.id);
     setBelowMinimum(fresh?.below_minimum_wage === true);
-  };
-
-  const saveEdit = async (effectiveFrom: string): Promise<void> => {
-    const agorot = parseShekelsToAgorot(editAmount);
-    if (agorot === null || agorot === 0) {
-      setMessage(t('workplaces.error_number'));
-      return;
-    }
-    try {
-      await api.updateRate(workplace.id, effectiveFrom, agorot);
-      setEditing(null);
-      await refresh(t('workplaces.rate_saved'));
-    } catch (e) {
-      setMessage(errorMessage(e));
-    }
-  };
-
-  const remove = async (effectiveFrom: string): Promise<void> => {
-    try {
-      await api.deleteRate(workplace.id, effectiveFrom);
-      await refresh(t('workplaces.rate_deleted'));
-    } catch (e) {
-      setMessage(errorMessage(e));
-    }
-  };
-
-  const submit = async (event: SyntheticEvent): Promise<void> => {
-    event.preventDefault();
-    const agorot = parseShekelsToAgorot(amount);
-    if (agorot === null || agorot === 0 || from === '') {
-      setMessage(t('workplaces.error_number'));
-      return;
-    }
-    try {
-      await api.addRate(workplace.id, { effective_from: from, hourly_rate_agorot: agorot });
-      setAmount('');
-      await refresh(t('workplaces.rate_added'));
-    } catch (e) {
-      setMessage(errorMessage(e));
-    }
-  };
-
-  const sorted = rates.status === 'ok' ? [...rates.data].sort((a, b) => b.effective_from.localeCompare(a.effective_from)) : [];
+  }, [api, workplace.id]);
   return (
-    <section className="card" aria-labelledby={`${uid}-title`}>
-      <h2 id={`${uid}-title`} className="card-title">
-        <span className="chip-dot" style={{ backgroundColor: workplace.colour }} />
-        {t('workplaces.rates_title', { name: workplace.name })}
-      </h2>
-      {belowMinimum && (
-        <p className="warning" role="note">
-          {t('workplaces.below_minimum_wage')}
-        </p>
-      )}
-      {rates.status === 'loading' && <p role="status">{t('common.loading')}</p>}
-      {rates.status === 'error' && <p role="alert">{errorMessage(rates.error)}</p>}
-      {rates.status === 'ok' && sorted.length === 0 && <p>{t('workplaces.no_rate')}</p>}
-      {sorted.length > 0 && (
-        <table className="table">
-          <thead>
-            <tr>
-              <th scope="col">{t('workplaces.effective_from')}</th>
-              <th scope="col">{t('workplaces.hourly_rate')}</th>
-              <th scope="col">{t('common.edit')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sorted.map((r) => (
-              <tr key={r.effective_from}>
-                <td>
-                  <bdi>{formatShortDate(r.effective_from)}</bdi>
-                </td>
-                <td>
-                  {editing === r.effective_from ? (
-                    <input
-                      aria-label={t('workplaces.hourly_rate')}
-                      className="input input-narrow"
-                      type="text"
-                      inputMode="decimal"
-                      value={editAmount}
-                      onChange={(e) => {
-                        setEditAmount(e.target.value);
-                      }}
-                    />
-                  ) : (
-                    <bdi>{formatAgorot(r.hourly_rate_agorot)}</bdi>
-                  )}
-                </td>
-                <td>
-                  <div className="button-row">
-                    {editing === r.effective_from ? (
-                      <button
-                        type="button"
-                        className="button button-primary"
-                        onClick={() => {
-                          void saveEdit(r.effective_from);
-                        }}
-                      >
-                        {t('common.save')}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        className="button button-secondary"
-                        onClick={() => {
-                          setEditing(r.effective_from);
-                          setEditAmount(agorotToInput(r.hourly_rate_agorot));
-                        }}
-                      >
-                        {t('common.edit')}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      className="button button-secondary"
-                      onClick={() => {
-                        void remove(r.effective_from);
-                      }}
-                    >
-                      {t('common.delete')}
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-      <form
-        className="form"
-        noValidate
-        onSubmit={(event) => {
-          void submit(event);
-        }}
-      >
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor={`${uid}-from`}>{t('workplaces.effective_from')}</label>
-            <input
-              id={`${uid}-from`}
-              className="input"
-              type="date"
-              value={from}
-              onChange={(e) => {
-                setFrom(e.target.value);
-              }}
-            />
-          </div>
-          <div className="field">
-            <label htmlFor={`${uid}-amount`}>{t('workplaces.hourly_rate')}</label>
-            <input
-              id={`${uid}-amount`}
-              className="input input-narrow"
-              type="text"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => {
-                setAmount(e.target.value);
-              }}
-            />
-          </div>
-        </div>
-        <div className="button-row">
-          <button type="submit" className="button button-primary">
-            {t('workplaces.add_rate')}
-          </button>
-          <button type="button" className="button button-secondary" onClick={onDone}>
-            {t('common.back')}
-          </button>
-        </div>
-        <p role="status">{message}</p>
-      </form>
-    </section>
+    <HistoryPanel
+      workplace={workplace}
+      labels={{
+        title: t('workplaces.rates_title', { name: workplace.name }),
+        amount: t('workplaces.hourly_rate'),
+        add: t('workplaces.add_rate'),
+        added: t('workplaces.rate_added'),
+        saved: t('workplaces.rate_saved'),
+        deleted: t('workplaces.rate_deleted'),
+        empty: t('workplaces.no_rate'),
+      }}
+      load={load}
+      add={(from, agorot) => api.addRate(workplace.id, { effective_from: from, hourly_rate_agorot: agorot })}
+      update={(from, agorot) => api.updateRate(workplace.id, from, agorot)}
+      remove={(from) => api.deleteRate(workplace.id, from)}
+      onChanged={refresh}
+      warning={
+        belowMinimum && (
+          <p className="warning" role="note">
+            {t('workplaces.below_minimum_wage')}
+          </p>
+        )
+      }
+      onDone={onDone}
+    />
+  );
+}
+
+/** Monthly travel history (T3.2): the amount in force on a month's last day counts for that month. */
+function TravelPanel({ workplace, onDone }: { readonly workplace: Workplace; readonly onDone: () => void }) {
+  const { api } = useServices();
+  const load = useCallback(
+    async () =>
+      (await api.listTravel(workplace.id)).map((e) => ({ effective_from: e.effective_from, amount_agorot: e.monthly_amount_agorot })),
+    [api, workplace.id],
+  );
+  return (
+    <HistoryPanel
+      workplace={workplace}
+      labels={{
+        title: t('workplaces.travel_title', { name: workplace.name }),
+        amount: t('workplaces.travel_monthly'),
+        add: t('workplaces.add_travel'),
+        added: t('workplaces.travel_added'),
+        saved: t('workplaces.travel_saved'),
+        deleted: t('workplaces.travel_deleted'),
+        empty: t('workplaces.no_travel'),
+        hint: t('workplaces.travel_history_hint'),
+      }}
+      load={load}
+      add={(from, agorot) => api.addTravel(workplace.id, { effective_from: from, monthly_amount_agorot: agorot })}
+      update={(from, agorot) => api.updateTravel(workplace.id, from, agorot)}
+      remove={(from) => api.deleteTravel(workplace.id, from)}
+      allowZero
+      onDone={onDone}
+    />
   );
 }

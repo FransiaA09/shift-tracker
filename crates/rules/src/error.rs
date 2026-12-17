@@ -44,6 +44,10 @@ pub enum RulesError {
     InvalidPeriod,
     /// A date or amount left the supported range.
     OutOfRange,
+    /// A taxable income below zero was given to the tax estimate.
+    NegativeIncome,
+    /// A money input that must not be negative is (the field name).
+    NegativeAmount(&'static str),
 }
 
 impl fmt::Display for RulesError {
@@ -66,6 +70,8 @@ impl fmt::Display for RulesError {
             Self::BadParameter { path } => write!(f, "parameter {path} has an unexpected shape"),
             Self::InvalidPeriod => f.write_str("period start is after its end"),
             Self::OutOfRange => f.write_str("value out of the supported range"),
+            Self::NegativeIncome => f.write_str("taxable income is negative"),
+            Self::NegativeAmount(field) => write!(f, "{field} is negative"),
         }
     }
 }

@@ -411,14 +411,16 @@ impl HoursParams {
     }
 }
 
-struct Resolver<'a> {
-    params: &'a ParamsFile,
-    date: String,
-    unverified: Vec<String>,
+/// Reads parameter entries in force on one date and records the paths
+/// whose entry is not `verified`. Shared by the hours and tax resolvers.
+pub(crate) struct Resolver<'a> {
+    pub(crate) params: &'a ParamsFile,
+    pub(crate) date: String,
+    pub(crate) unverified: Vec<String>,
 }
 
 impl<'a> Resolver<'a> {
-    fn bad(group: &str, name: &str) -> RulesError {
+    pub(crate) fn bad(group: &str, name: &str) -> RulesError {
         RulesError::BadParameter {
             path: format!("{group}.{name}"),
         }
@@ -426,7 +428,7 @@ impl<'a> Resolver<'a> {
 
     /// The entry in force on the date: the last one with `effective_from <=
     /// date` and no `effective_to` before it (ISO dates compare as strings).
-    fn entry(&mut self, group: &str, name: &str) -> Result<&'a ParamEntry, RulesError> {
+    pub(crate) fn entry(&mut self, group: &str, name: &str) -> Result<&'a ParamEntry, RulesError> {
         let path = format!("{group}.{name}");
         let date = self.date.as_str();
         let entry = self
@@ -448,7 +450,7 @@ impl<'a> Resolver<'a> {
         Ok(entry)
     }
 
-    fn value(
+    pub(crate) fn value(
         &mut self,
         group: &str,
         name: &str,
@@ -461,7 +463,12 @@ impl<'a> Resolver<'a> {
         }
     }
 
-    fn int(&mut self, group: &str, name: &str, field: Option<&str>) -> Result<i64, RulesError> {
+    pub(crate) fn int(
+        &mut self,
+        group: &str,
+        name: &str,
+        field: Option<&str>,
+    ) -> Result<i64, RulesError> {
         let value = self.value(group, name, field)?;
         value
             .as_i64()
@@ -469,7 +476,12 @@ impl<'a> Resolver<'a> {
             .ok_or_else(|| Self::bad(group, name))
     }
 
-    fn bp(&mut self, group: &str, name: &str, field: Option<&str>) -> Result<RateBp, RulesError> {
+    pub(crate) fn bp(
+        &mut self,
+        group: &str,
+        name: &str,
+        field: Option<&str>,
+    ) -> Result<RateBp, RulesError> {
         let v = self.int(group, name, field)?;
         u32::try_from(v)
             .map(RateBp)

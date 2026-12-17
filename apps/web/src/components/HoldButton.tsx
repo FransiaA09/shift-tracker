@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { t } from '../i18n';
 import { Fingerprint } from './Fingerprint';
 
-export const HOLD_MS = 3000;
+export const HOLD_MS = 1500;
 const TICK_MS = 50;
 const RADIUS = 46;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -18,7 +18,7 @@ interface HoldButtonProps {
 }
 
 /**
- * The clock button: press and hold for 3 s (progress ring); releasing early does nothing.
+ * The clock button: press and hold for 1.5 s (progress ring); releasing early does nothing.
  * Keyboard and screen-reader activation (a click with no pointer) opens a confirm step instead.
  */
 export function HoldButton({ label, confirmLabel, onComplete, disabled = false, running = false }: HoldButtonProps) {

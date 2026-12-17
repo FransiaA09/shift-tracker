@@ -15,10 +15,10 @@ use sqlx::{Row, Sqlite, SqliteConnection};
 
 use crate::auth::handlers::{ApiError, ApiJson};
 use crate::time::{format_date, local_date, parse_date, query_param};
-use crate::{AppState, audit, minimum_wage};
+use crate::{AppState, audit, minimum_wage, travel};
 
 /// Upper bound on a monthly travel amount (input sanity only).
-const MAX_TRAVEL_AGOROT: i64 = 10_000_000;
+pub(crate) const MAX_TRAVEL_AGOROT: i64 = 10_000_000;
 /// Upper bound on an hourly rate (input sanity only).
 const MAX_RATE_AGOROT: i64 = 1_000_000;
 /// Upper bound on a pay-rule percentage, in basis points (input sanity only).
@@ -166,9 +166,14 @@ pub struct Workplace {
     /// Regular minutes of a night shift before overtime; null = the law (7 h).
     pub night_day_standard_minutes: Option<i64>,
     pub travel_enabled: bool,
+    /// The travel amount in force today (from the travel history; 0 when none).
     pub travel_monthly_agorot: i64,
     pub ni_enabled: bool,
     pub health_enabled: bool,
+    /// Shift-work tax credit (D12); off unless the owner enables it.
+    pub shift_work_credit_enabled: bool,
+    /// Main employer (form 101): credit points are claimed here. At most one workplace.
+    pub main_employer: bool,
     pub archived: bool,
     pub current_rate_agorot: Option<i64>,
     pub below_minimum_wage: bool,
@@ -200,10 +205,19 @@ pub struct WorkplaceInput {
     #[allow(clippy::option_option)]
     pub night_day_standard_minutes: Option<Option<i64>>,
     pub travel_enabled: bool,
+    /// Absent: keep (0 on create). On create a positive amount starts the travel history at
+    /// `start_date`; on update a different amount is written to the history from the first
+    /// day of the current month (or the in-force entry's date when that is later).
     #[serde(default)]
-    pub travel_monthly_agorot: i64,
+    pub travel_monthly_agorot: Option<i64>,
     pub ni_enabled: bool,
     pub health_enabled: bool,
+    /// Absent: keep (false on create).
+    #[serde(default)]
+    pub shift_work_credit_enabled: Option<bool>,
+    /// Absent: keep (false on create). `true` clears the flag on every other workplace.
+    #[serde(default)]
+    pub main_employer: Option<bool>,
     /// Absent: keep the current rules (none on create). Present: replace them all.
     #[serde(default)]
     pub pay_rules: Option<Vec<PayRule>>,
@@ -226,13 +240,15 @@ struct Valid {
     #[allow(clippy::option_option)]
     night_day_standard_minutes: Option<Option<i64>>,
     travel_enabled: bool,
-    travel_monthly_agorot: i64,
+    travel_monthly_agorot: Option<i64>,
     ni_enabled: bool,
     health_enabled: bool,
+    shift_work_credit_enabled: Option<bool>,
+    main_employer: Option<bool>,
     pay_rules: Option<Vec<PayRule>>,
 }
 
-fn valid_year(d: Date) -> bool {
+pub(crate) fn valid_year(d: Date) -> bool {
     (1950..=2100).contains(&d.year())
 }
 
@@ -279,7 +295,10 @@ impl WorkplaceInput {
         if self.rest_window.flatten().is_some_and(|w| !w.is_valid()) {
             return Err(ApiError::InvalidInput("invalid_rest_window"));
         }
-        if !(0..=MAX_TRAVEL_AGOROT).contains(&self.travel_monthly_agorot) {
+        if self
+            .travel_monthly_agorot
+            .is_some_and(|a| !(0..=MAX_TRAVEL_AGOROT).contains(&a))
+        {
             return Err(ApiError::InvalidInput("invalid_amount"));
         }
         if let Some(rules) = &self.pay_rules {
@@ -330,13 +349,15 @@ impl WorkplaceInput {
             travel_monthly_agorot: self.travel_monthly_agorot,
             ni_enabled: self.ni_enabled,
             health_enabled: self.health_enabled,
+            shift_work_credit_enabled: self.shift_work_credit_enabled,
+            main_employer: self.main_employer,
             pay_rules: self.pay_rules,
         })
     }
 }
 
 /// Today in the display zone.
-fn today(state: &AppState) -> Result<Date, ApiError> {
+pub(crate) fn today(state: &AppState) -> Result<Date, ApiError> {
     local_date(state.clock.now()).ok_or(ApiError::Internal)
 }
 
@@ -355,8 +376,11 @@ macro_rules! select_workplace {
      w.start_date, w.daily_standard_minutes, w.daily_standard_before_rest_minutes, \
      w.rest_window_start_day, w.rest_window_start_minute, w.rest_window_end_day, \
      w.rest_window_end_minute, w.weekly_counts_all_hours, w.night_day_standard_minutes, \
-     w.travel_enabled, w.travel_monthly_amount_agorot, \
-     w.ni_enabled, w.health_enabled, w.archived_at IS NOT NULL AS archived, \
+     w.travel_enabled, \
+     coalesce((SELECT t.monthly_amount_agorot FROM travel_history t WHERE t.workplace_id = w.id \
+        AND t.effective_from <= ?1 ORDER BY t.effective_from DESC LIMIT 1), 0) AS travel_now, \
+     w.ni_enabled, w.health_enabled, w.shift_work_credit_enabled, w.tax_main_employer, \
+     w.archived_at IS NOT NULL AS archived, \
      (SELECT r.hourly_rate_agorot FROM rate_history r WHERE r.workplace_id = w.id \
         AND r.effective_from <= ?1 ORDER BY r.effective_from DESC LIMIT 1) AS current_rate \
      FROM workplace w"
@@ -397,9 +421,11 @@ fn from_row(row: &sqlx::sqlite::SqliteRow, today: Date) -> Result<Workplace, sql
         weekly_counts_all_hours: row.try_get("weekly_counts_all_hours")?,
         night_day_standard_minutes: row.try_get("night_day_standard_minutes")?,
         travel_enabled: row.try_get("travel_enabled")?,
-        travel_monthly_agorot: row.try_get("travel_monthly_amount_agorot")?,
+        travel_monthly_agorot: row.try_get("travel_now")?,
         ni_enabled: row.try_get("ni_enabled")?,
         health_enabled: row.try_get("health_enabled")?,
+        shift_work_credit_enabled: row.try_get("shift_work_credit_enabled")?,
+        main_employer: row.try_get("tax_main_employer")?,
         archived: row.try_get("archived")?,
         current_rate_agorot: current,
         below_minimum_wage: current.is_some_and(|r| minimum_wage::is_below(r, today)),
@@ -435,7 +461,7 @@ async fn pay_rules(
 }
 
 /// Loads one workplace, or `None`.
-async fn load(
+pub(crate) async fn load(
     conn: &mut SqliteConnection,
     id: i64,
     today: Date,
@@ -517,7 +543,9 @@ async fn write_contract_terms(
          rest_window_end_day = CASE WHEN ?4 THEN rest_window_end_day ELSE ?7 END, \
          rest_window_end_minute = CASE WHEN ?4 THEN rest_window_end_minute ELSE ?8 END, \
          weekly_counts_all_hours = coalesce(?9, weekly_counts_all_hours), \
-         night_day_standard_minutes = CASE WHEN ?10 THEN night_day_standard_minutes ELSE ?11 END \
+         night_day_standard_minutes = CASE WHEN ?10 THEN night_day_standard_minutes ELSE ?11 END, \
+         shift_work_credit_enabled = coalesce(?12, shift_work_credit_enabled), \
+         travel_monthly_amount_agorot = coalesce(?13, travel_monthly_amount_agorot) \
          WHERE id = ?1",
     )
     .bind(id)
@@ -531,8 +559,23 @@ async fn write_contract_terms(
     .bind(v.weekly_counts_all_hours)
     .bind(v.night_day_standard_minutes.is_none())
     .bind(v.night_day_standard_minutes.flatten())
+    .bind(v.shift_work_credit_enabled)
+    .bind(v.travel_monthly_agorot)
     .execute(&mut *conn)
     .await?;
+    if let Some(main) = v.main_employer {
+        if main {
+            sqlx::query("UPDATE workplace SET tax_main_employer = 0 WHERE id <> ?1")
+                .bind(id)
+                .execute(&mut *conn)
+                .await?;
+        }
+        sqlx::query("UPDATE workplace SET tax_main_employer = ?2 WHERE id = ?1")
+            .bind(id)
+            .bind(main)
+            .execute(&mut *conn)
+            .await?;
+    }
     Ok(())
 }
 
@@ -571,9 +614,8 @@ pub async fn create(
     let mut tx = state.pool.begin().await?;
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO workplace (name, colour, schedule_type, week_days, daily_standard_minutes, \
-         start_date, ni_enabled, health_enabled, travel_enabled, travel_monthly_amount_agorot, \
-         created_at, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11) \
-         RETURNING id",
+         start_date, ni_enabled, health_enabled, travel_enabled, created_at, updated_at) \
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10) RETURNING id",
     )
     .bind(&v.name)
     .bind(&v.colour)
@@ -584,11 +626,14 @@ pub async fn create(
     .bind(v.ni_enabled)
     .bind(v.health_enabled)
     .bind(v.travel_enabled)
-    .bind(v.travel_monthly_agorot)
     .bind(now)
     .fetch_one(&mut *tx)
     .await?;
     write_contract_terms(&mut tx, id, &v).await?;
+    if let Some(amount) = v.travel_monthly_agorot.filter(|a| *a > 0) {
+        let start = parse_date(&v.start_date).ok_or(ApiError::Internal)?;
+        travel::write(&mut tx, id, start, amount, now).await?;
+    }
     replace_pay_rules(&mut tx, id, v.pay_rules.as_deref().unwrap_or(&[]), now).await?;
     let wp = load(&mut tx, id, today).await?.ok_or(ApiError::Internal)?;
     audit::record(
@@ -624,8 +669,7 @@ pub async fn update(
     sqlx::query(
         "UPDATE workplace SET name = ?1, colour = ?2, schedule_type = ?3, week_days = ?4, \
          daily_standard_minutes = ?5, start_date = ?6, ni_enabled = ?7, health_enabled = ?8, \
-         travel_enabled = ?9, travel_monthly_amount_agorot = ?10, updated_at = max(?11, created_at) \
-         WHERE id = ?12",
+         travel_enabled = ?9, updated_at = max(?10, created_at) WHERE id = ?11",
     )
     .bind(&v.name)
     .bind(&v.colour)
@@ -636,12 +680,22 @@ pub async fn update(
     .bind(v.ni_enabled)
     .bind(v.health_enabled)
     .bind(v.travel_enabled)
-    .bind(v.travel_monthly_agorot)
     .bind(now)
     .bind(id)
     .execute(&mut *tx)
     .await?;
     write_contract_terms(&mut tx, id, &v).await?;
+    if let Some(amount) = v
+        .travel_monthly_agorot
+        .filter(|a| *a != before.travel_monthly_agorot)
+    {
+        let first = today.first_of_month();
+        let from = match travel::in_force(&mut tx, id, today).await? {
+            Some((date, _)) if date > first => date,
+            _ => first,
+        };
+        travel::write(&mut tx, id, from, amount, now).await?;
+    }
     if let Some(rules) = &v.pay_rules {
         replace_pay_rules(&mut tx, id, rules, now).await?;
     }

@@ -1,10 +1,12 @@
 {
   "meta": {
     "year": 2026,
-    "version": "2026.2",
+    "version": "2026.4",
     "changelog": [
       "2026.1 (2026-12-16): initial verification (T0.3).",
-      "2026.2 (2026-12-16): owner decisions applied - C1-C8 resolved, six-day default day standard, travel tax default, shift-work credit off by default, leave conversion rule added, new open conflict C9."
+      "2026.2 (2026-12-16): owner decisions applied - C1-C8 resolved, six-day default day standard, travel tax default, shift-work credit off by default, leave conversion rule added, new open conflict C9.",
+      "2026.3 (2026-12-17): income_tax.secondary_employment_withholding_rate_bp added for the per-employer comparison model (T3.4).",
+      "2026.4 (2026-12-17): T4.1 leave ledger - C9 resolved with its proposed resolution (law-based five-day conversion, 21 in year 13, editable per workplace); annual_leave.gross_to_net_conversion gains the structured rest_days_per_seven_leave_days; annual_leave.carry_over added (law s.7)."
     ],
     "generated_at": "2026-12-16",
     "generated_by": "rules-engineer, task T0.3",
@@ -263,6 +265,22 @@
             "https://www.kolzchut.org.il/he/נקודות_זיכוי_ממס_הכנסה"
           ],
           "notes": "Inference cross-check: 242 x 12 = 2,904. Knesset doc and Kol Zchut both print 2,904."
+        }
+      ],
+      "secondary_employment_withholding_rate_bp": [
+        {
+          "value": 4700,
+          "unit": "basis_points",
+          "effective_from": "2026-01-01",
+          "status": "verified",
+          "source_url": "https://www.kolzchut.org.il/he/תיאום_מס_הכנסה",
+          "source_type": "primary",
+          "source_title": "Kol Zchut: income tax coordination (תיאום מס הכנסה), updated 17 August 2026",
+          "verified_at": "2026-12-17",
+          "corroborated_by": [
+            "https://taxes-refund.co.il/איך-לבצע-תיאום-מס/"
+          ],
+          "notes": "Kol Zchut, citing Income Tax (Deduction from Salary and Wages) Regulations, reg. 10: without a tax-coordination certificate each employer of an additional salary withholds at the maximum rate (השיעור המירבי, 47%). Equals the top monthly bracket rate. Surtax is not part of this withholding rate (secondary source). Used only by the per-employer comparison model (T3.4, D5); the combined estimate does not use it."
         }
       ],
       "credit_points_default_resident": [
@@ -1029,7 +1047,11 @@
         {
           "value": {
             "six_day_week": "net = gross - 1 * floor(gross / 7)",
-            "five_day_week": "net = gross - 2 * floor(gross / 7) (candidate)"
+            "five_day_week": "net = gross - 2 * floor(gross / 7) (candidate)",
+            "rest_days_per_seven_leave_days": {
+              "six_day_week": 1,
+              "five_day_week": 2
+            }
           },
           "unit": "rule",
           "effective_from": "2017-01-01",
@@ -1042,7 +1064,7 @@
             "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_5_ימים",
             "https://www.kolzchut.org.il/he/חישוב_מספר_ימי_החופשה_השנתית_לעובדים_במקומות_עבודה_שבהם_מונהג_שבוע_עבודה_בן_6_ימים"
           ],
-          "notes": "Inference. Six-day: follows law s.3(a) (one weekly rest day per 7 leave days) and reproduces all 10 rows of the Kol Zchut 6-day table. Five-day: the candidate rule (two rest days per 7 leave days) reproduces 9 of 10 Kol Zchut rows; year 13 (gross 27) gives 21 but Kol Zchut prints 20 (conflict C9, open). The law text read does not state the five-day conversion. Editable per workplace; check against contract at T4.1.",
+          "notes": "Inference. Six-day: follows law s.3(a) (one weekly rest day per 7 leave days) and reproduces all 10 rows of the Kol Zchut 6-day table. Five-day: the candidate rule (two rest days per 7 leave days) reproduces 9 of 10 Kol Zchut rows; year 13 (gross 27) gives 21 but Kol Zchut prints 20 (conflict C9, open). The law text read does not state the five-day conversion. Editable per workplace; check against contract at T4.1. Structured form read by the engine (T4.1): net = gross - rest_days_per_seven_leave_days * floor(gross / 7). C9 resolved 2026-12-17 with its proposed resolution: the law-based five-day rule (21 in year 13) is the default; Kol Zchut's 20 is reference only; a contract value per workplace overrides. Status stays to_verify because the five-day rule is an Inference, not law text.",
           "editable_per_workplace": true
         }
       ],
@@ -1233,6 +1255,23 @@
           "verified_at": "2026-12-16",
           "corroborated_by": [],
           "notes": "Hourly/daily workers working (or expected to work) under 75 days with the employer get no leave but a supplement of at least 4% of wages."
+        }
+      ],
+      "carry_over": [
+        {
+          "value": {
+            "min_days_taken_per_year": 7,
+            "carry_into_following_years": 2
+          },
+          "unit": "rule",
+          "effective_from": "1951-01-01",
+          "status": "verified",
+          "source_url": "https://he.wikisource.org/wiki/חוק_חופשה_שנתית",
+          "source_type": "primary",
+          "source_title": "Annual Leave Law 5711-1951 (חוק חופשה שנתית), s.7, text on Hebrew Wikisource",
+          "verified_at": "2026-12-17",
+          "corroborated_by": [],
+          "notes": "Law s.7: leave is not accumulable; with the employer's consent the employee may take at least seven days and add the rest to the leave of the next two work years. No numeric cap on the balance; the engine only raises an informational flag when the vacation balance exceeds the entitlements of the current and the two preceding seniority years (Inference). effective_from is the law's era."
         }
       ]
     },
@@ -1596,7 +1635,10 @@
       ],
       "impact": "One leave day per year for a five-day-week worker in seniority year 13 only; the other 9 rows agree. Not relevant to the owner's early seniority years.",
       "proposed_resolution": "Use the law-based conversion (21) as the engine default, since the law table is authoritative (C6), and show Kol Zchut's 20 as reference; confirm the five-day conversion rule against the contract at T4.1.",
-      "status": "open"
+      "status": "resolved",
+      "resolved_by": "conductor (T4.1, proposed resolution applied; editable per workplace)",
+      "resolved_at": "2026-12-17",
+      "resolution": "Law-based five-day conversion (net = gross - 2 * floor(gross / 7); 21 in seniority year 13) is the engine default, per C6 (the law table is authoritative); Kol Zchut's 20 is kept as display reference; a per-workplace contract value overrides. Owner to confirm against the contract."
     }
   ]
 }

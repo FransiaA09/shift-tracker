@@ -14,7 +14,7 @@ use shift_rules::{
 use sqlx::Row;
 
 use crate::auth::handlers::ApiError;
-use crate::time::{DISPLAY_ZONE, format_date, parse_date, query_param};
+use crate::time::{DISPLAY_ZONE, format_date, format_month, parse_date, query_param};
 use crate::{AppState, minimum_wage};
 
 /// Longest period for one totals request, in days (from/to form).
@@ -41,6 +41,8 @@ pub struct WorkplaceTotals {
     /// Every bucket whose kind is not `regular`.
     pub overtime_minutes: Vec<OvertimeBucket>,
     pub gross_agorot: i64,
+    /// Bonuses of the months inside the period (a separate line; not part of `gross_agorot`).
+    pub bonus_agorot: i64,
     pub weeks: Vec<Week>,
     pub days: Vec<Day>,
 }
@@ -73,6 +75,7 @@ pub struct Day {
 pub struct Combined {
     pub worked_minutes: i64,
     pub gross_agorot: i64,
+    pub bonus_agorot: i64,
     /// Per work week, all workplaces together (sums of the engine's week totals).
     pub weeks: Vec<Week>,
 }
@@ -143,6 +146,41 @@ fn period(query: Option<&str>) -> Result<(Option<String>, Date, Date), ApiError>
         return Err(bad());
     }
     Ok((None, from, to))
+}
+
+/// Bonus sums per workplace for the months that lie wholly inside `from..=to` (for
+/// `?month=` that is exactly the month), so adjacent ranges never count a bonus twice.
+pub(crate) async fn bonuses(
+    state: &AppState,
+    from: Date,
+    to: Date,
+) -> Result<std::collections::BTreeMap<i64, i64>, ApiError> {
+    let first = if from.day() == 1 {
+        from
+    } else {
+        from.last_of_month()
+            .tomorrow()
+            .map_err(|_| ApiError::Internal)?
+    };
+    let last = if to == to.last_of_month() {
+        to
+    } else {
+        to.first_of_month()
+            .yesterday()
+            .map_err(|_| ApiError::Internal)?
+    };
+    if first > last {
+        return Ok(std::collections::BTreeMap::new());
+    }
+    let rows: Vec<(i64, i64)> = sqlx::query_as(
+        "SELECT workplace_id, sum(amount_agorot) FROM bonus \
+         WHERE deleted_at IS NULL AND month BETWEEN ?1 AND ?2 GROUP BY workplace_id",
+    )
+    .bind(format_month(first))
+    .bind(format_month(last))
+    .fetch_all(&state.pool)
+    .await?;
+    Ok(rows.into_iter().collect())
 }
 
 async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>, ApiError> {
@@ -242,19 +280,18 @@ async fn load_workplaces(state: &AppState) -> Result<Vec<(WorkplaceRules, bool)>
     Ok(out)
 }
 
-/// `GET /api/totals?month=YYYY-MM` (or `?from=YYYY-MM-DD&to=YYYY-MM-DD`, at most 366 days).
-/// Only closed, non-deleted shifts count; the running shift is skipped. Archived workplaces
-/// appear only when they have work in the period.
-#[allow(clippy::too_many_lines)] // a flat load -> engine -> map pipeline; splitting adds no clarity
-pub async fn get(
-    State(state): State<AppState>,
-    RawQuery(query): RawQuery,
-) -> Result<Json<Totals>, ApiError> {
-    let (month, from, to) = period(query.as_deref())?;
+/// Loads the workplaces and the closed shifts around `from..=to` and runs the engine: the same
+/// path for `/api/totals` and `/api/estimate`. Workplaces are in id order, with their archived
+/// flag, matching `PeriodTotals::workplaces`.
+pub(crate) async fn compute(
+    state: &AppState,
+    from: Date,
+    to: Date,
+) -> Result<(shift_rules::PeriodTotals, Vec<(WorkplaceRules, bool)>), ApiError> {
     let params = minimum_wage::params().ok_or(ApiError::Internal)?;
     let (lo, hi) =
         shift_rules::shift_query_range(DISPLAY_ZONE, from, to).map_err(|e| engine_error(&e))?;
-    let workplaces = load_workplaces(&state).await?;
+    let workplaces = load_workplaces(state).await?;
     let rows: Vec<(i64, i64, i64, i64, i64)> = sqlx::query_as(
         "SELECT workplace_id, start_utc, end_utc, break_minutes, pay_adjustment_bp FROM shift \
          WHERE deleted_at IS NULL AND end_utc IS NOT NULL AND start_utc >= ?1 AND start_utc < ?2 \
@@ -288,18 +325,40 @@ pub async fn get(
         },
     )
     .map_err(|e| engine_error(&e))?;
+    Ok((totals, workplaces))
+}
+
+/// `GET /api/totals?month=YYYY-MM` (or `?from=YYYY-MM-DD&to=YYYY-MM-DD`, at most 366 days).
+/// Only closed, non-deleted shifts count; the running shift is skipped. Archived workplaces
+/// appear only when they have work or a bonus in the period.
+#[allow(clippy::too_many_lines)] // a flat load -> engine -> map pipeline; splitting adds no clarity
+pub async fn get(
+    State(state): State<AppState>,
+    RawQuery(query): RawQuery,
+) -> Result<Json<Totals>, ApiError> {
+    let (month, from, to) = period(query.as_deref())?;
+    let (totals, workplaces) = compute(&state, from, to).await?;
+    let bonus = bonuses(&state, from, to).await?;
+    let bonus_of = |id: i64| bonus.get(&id).copied().unwrap_or(0);
+    let bonus_total = bonus
+        .values()
+        .try_fold(0_i64, |acc, b| acc.checked_add(*b))
+        .ok_or(ApiError::Internal)?;
 
     let out = totals
         .workplaces
         .iter()
         .zip(workplaces.iter())
-        .filter(|(t, (_, archived))| !*archived || t.worked_minutes.0 > 0)
+        .filter(|(t, (_, archived))| {
+            !*archived || t.worked_minutes.0 > 0 || bonus_of(t.workplace_id) > 0
+        })
         .map(|(t, _)| WorkplaceTotals {
             workplace_id: t.workplace_id,
             worked_minutes: t.worked_minutes.0,
             regular_minutes: t.regular_minutes.0,
             overtime_minutes: overtime(&t.buckets),
             gross_agorot: t.gross_agorot.0,
+            bonus_agorot: bonus_of(t.workplace_id),
             weeks: t
                 .weeks
                 .iter()
@@ -350,6 +409,7 @@ pub async fn get(
         combined: Combined {
             worked_minutes: totals.combined.worked_minutes.0,
             gross_agorot: totals.combined.gross_agorot.0,
+            bonus_agorot: bonus_total,
             weeks,
         },
         params_version: totals.params_version,
@@ -358,7 +418,7 @@ pub async fn get(
     }))
 }
 
-fn engine_error(err: &shift_rules::RulesError) -> ApiError {
+pub(crate) fn engine_error(err: &shift_rules::RulesError) -> ApiError {
     tracing::error!(error = %err, "totals engine failed");
     ApiError::Internal
 }

@@ -76,6 +76,10 @@ fn message(code: &str) -> &'static str {
         "not_found" => "no such resource",
         "workplace_not_found" => "no such workplace",
         "rate_not_found" => "no rate with this effective date",
+        "travel_not_found" => "no travel amount with this effective date",
+        "bonus_not_found" => "no such bonus",
+        "invalid_month" => "month must be YYYY-MM",
+        "invalid_credit_points" => "credit_points_hundredths out of range",
         "unknown_workplace" => "workplace_id does not name an existing workplace",
         "open_shift_exists" => "another shift is already open; stop it first",
         "shift_deleted" => "this shift was deleted",
@@ -86,6 +90,7 @@ fn message(code: &str) -> &'static str {
         "invalid_week_days" => "week_days must be 5 or 6, and 5 for day_five_day",
         "invalid_date" => "date must be YYYY-MM-DD",
         "invalid_daily_standard" => "daily_standard_minutes must be null or 1 to 1440",
+        "invalid_rest_window" => "rest window start and end must be valid weekday times",
         "invalid_amount" => "amount out of range",
         "invalid_pay_rule" => "pay rule out of range",
         "invalid_instant" => "instant must be ISO-8601 with an offset, e.g. 2026-12-16T06:00:00Z",
@@ -94,6 +99,7 @@ fn message(code: &str) -> &'static str {
         "break_too_long" => "break must be 0 to 1440 minutes and not longer than the shift",
         "invalid_note" => "note must be at most 2000 characters",
         "invalid_query" => "query parameters are missing or invalid",
+        "params_not_available" => "no tax parameters are in force for this period",
         _ => "internal error",
     }
 }

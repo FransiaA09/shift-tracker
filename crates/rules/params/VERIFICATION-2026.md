@@ -67,12 +67,13 @@ Status: V = verified (a primary source was opened and shows the value), C = conf
 | Sick partial-month accrual | actual days / 21.66 (5-day) or / 25 (6-day) × 1.5 | V | KZ sick pay | – | **Inference** for the formula's direction: the page's formula text reads inverted, but its worked example gives this |
 | Sick daily wage, hourly worker | – | T | – | – | **To verify** |
 | Annual leave, statutory (calendar days) | Years 1–5: 16; 6: 18; 7: 21; then +1 a year up to 28 (year 14+) | V | Law-leave s.3(a) | KZ 5-day, KZ 6-day | **Established.** Authoritative (C6); editable per workplace from the contract; check against the contract at T4.1. 16 since 1.1.2017 (15 from 1.7.2016; 14 before) |
-| Annual leave, calendar-to-work-day conversion | 6-day: net = gross − floor(gross/7); 5-day (candidate): net = gross − 2 × floor(gross/7) | T | Law-leave s.3(a) | KZ 5-day, KZ 6-day | **Inference.** The 6-day rule follows the law (one rest day per 7 leave days) and matches all 10 KZ rows. The 5-day rule matches 9 of 10; year 13 gives 21 against KZ's 20 (C9, open) |
+| Annual leave, calendar-to-work-day conversion | 6-day: net = gross − floor(gross/7); 5-day (candidate): net = gross − 2 × floor(gross/7) | T | Law-leave s.3(a) | KZ 5-day, KZ 6-day | **Inference.** The 6-day rule follows the law (one rest day per 7 leave days) and matches all 10 KZ rows. The 5-day rule matches 9 of 10; year 13 gives 21 against KZ's 20 (C9, resolved at T4.1: law-based default, editable per workplace) |
 | Annual leave, net work days, 5-day week | 12 (years 1–5), 14, 15, 16, 17, 18, 19, 20 (year 12+) | V | KZ 5-day table | Law-leave | Display and reference only (C6) |
 | Annual leave, net work days, 6-day week | 14 (years 1–5), 16, 18, 19, 20, 21, 22, 23, 24 (year 13+) | V | KZ 6-day table | Law-leave | Display and reference only (C6) |
 | Annual leave, 1990 extension order (5-day week) | 12 (years 1–5); 17 (years 6–8); 23 (year 9+) | V | KZ 5-day table | – | Applies only where the order covers the workplace (**To verify**) |
 | Leave proration | Below 200 days (full year) or 240 (part year): pro rata, round down | V | Law-leave s.3(b)(c) | KZ | **Established** |
 | Short employment | Under 75 work days: no leave; ≥4% wage supplement | V | KZ annual leave | – | **Established** |
+| Annual leave carry-over | Take at least 7 days; the rest may be added to the next two work years (with the employer's consent) | V | Law-leave s.7 | – | **Established** (verified 2026-12-17). No numeric balance cap; the engine only flags a balance above the current and two preceding years' entitlements (**Inference**) |
 | Holiday pay eligibility (hourly) | 3 months' seniority; worked the day before and after (or absent with consent); none for Friday or Saturday holidays unless the workplace works that day; pay = a regular day excluding travel | V | KZ holiday pay (Framework Agreement 2000 order, s.7) | – | **Established** |
 | Paid holidays count (hourly) | – | T | – | – | **To verify** (9 is stated only for monthly employees) |
 | Holiday pay lookback | 3 months (default) | V | KZ holiday pay | – | Owner decision (C7): default 3 months, editable per workplace; KZ reports 3 vs 12 months with no binding ruling |
@@ -86,7 +87,7 @@ Counts (JSON entries, version 2026.2): verified 61, to_verify 5, secondary_only 
 
 ## Conflicts
 
-C1 to C8 were resolved by the owner on 2026-12-16 (`resolved_by: owner`). C9 is new in version 2026.2 and still open.
+C1 to C8 were resolved by the owner on 2026-12-16 (`resolved_by: owner`). C9 (new in version 2026.2) was resolved at T4.1 on 2026-12-17 with its proposed resolution (version 2026.4).
 
 | ID | Parameter | Sources and values | Impact | Status | Resolution |
 | --- | --- | --- | --- | --- | --- |
@@ -98,7 +99,7 @@ C1 to C8 were resolved by the owner on 2026-12-16 (`resolved_by: owner`). C9 is 
 | C6 | Annual leave tables | Plan: 12/14/16 conflict · Law s.3: 16 calendar days · KZ: 12 work days (5-day) / 14 (6-day) | Leave balance and leave-pay estimate | resolved (owner, 2026-12-16) | The law's calendar-day table is authoritative, converted per week type (five-day / six-day) and editable per workplace from the contract; Kol Zchut figures are for display and reference only. Check against the contract at T4.1 |
 | C7 | Holiday pay lookback | KZ: 3 months vs 12 months; no binding ruling | Holiday pay for variable hours | resolved (owner, 2026-12-16) | Default 3 months, editable per workplace; check against a payslip containing holiday pay |
 | C8 | Travel order date | KZ: "order of 11.08.2016" · order text: in force from 1.2.2016, published 11.8.2016 | None for 2026 | resolved (owner, 2026-12-16) | effective_from 2016-02-01 |
-| C9 | Five-day calendar-to-work-day leave conversion | Law s.3(a): year 13 = 27 calendar days; the candidate 5-day rule (gross − 2 × floor(gross/7), **Inference**) gives 21 · KZ 5-day table: 20 | One leave day a year, seniority year 13 only; the other 9 rows agree | **open** | Proposed: use the law-based 21 as the default (the law is authoritative per C6), show KZ's 20 as reference, and confirm the 5-day rule against the contract at T4.1 |
+| C9 | Five-day calendar-to-work-day leave conversion | Law s.3(a): year 13 = 27 calendar days; the candidate 5-day rule (gross − 2 × floor(gross/7), **Inference**) gives 21 · KZ 5-day table: 20 | One leave day a year, seniority year 13 only; the other 9 rows agree | resolved (conductor, 2026-12-17, T4.1) | Proposed resolution applied: the law-based 21 is the engine default, KZ's 20 is reference only, a per-workplace contract value overrides; owner to confirm against the contract |
 
 ## Could not verify
 
@@ -107,7 +108,7 @@ C1 to C8 were resolved by the owner on 2026-12-16 (`resolved_by: owner`). C9 is 
 3. Daily sick-pay basis for an hourly worker (to_verify).
 4. Number and list of paid holidays for hourly workers (to_verify).
 5. Shift-work tax credit: eligibility conditions not checked; values seen in TA-booklet. Status to_verify, `default_enabled: false` (owner decision: off unless the owner enables it).
-6. Five-day calendar-to-work-day leave conversion rule (to_verify; C9). The six-day rule matches all published rows.
+6. Five-day calendar-to-work-day leave conversion rule (to_verify; C9 resolved at T4.1 with the law-based default). The six-day rule matches all published rows.
 7. Whether the 1990 extension order (5-day leave table) covers the owner's workplaces (owner input).
 8. Recuperation day value from 1.7.2026.
 9. Travel: the gov.il Ministry of Labor pages returned 403. The value rests on Kol Zchut plus the order text from a vendor-hosted Nevo copy. Tax treatment is an owner-approved default from Kol Zchut, still to verify on a Tax Authority source.
@@ -125,3 +126,7 @@ Settled by owner decision (2026-12-16, no longer open): six-day-week default day
 - Date nuance: the plan says the budget was "passed on 30 March". The TA notice confirms approval on 30.3; the booklet says publication and amendment on 31.3 (C4).
 - New items not in the plan: pre-law withholding brackets for payslip comparison, the night-shift 7-hour day, 5-day and 6-day day standards, overtime limits, BTL average wage, recuperation pay, holiday-pay conditions, and the shift-work credit.
 - The "rest-day work 150% plus a substitute rest day" claim: the 150% is verified; the substitute day stays secondary_only.
+
+## Addition 2026.3 (2026-12-17, T3.4)
+
+- `income_tax.secondary_employment_withholding_rate_bp` = 4700 (47 %), verified on Kol Zchut "תיאום מס הכנסה" (page updated 17 Aug 2026), which cites the Income Tax (Deduction from Salary and Wages) Regulations, reg. 10: without a tax-coordination certificate an additional employer withholds at the maximum rate (47 %). Corroborated by a secondary source, which also says surtax is not part of this rate. The regulation text itself was not opened. Used only by the per-employer comparison model; the combined estimate (D5 default) does not use it.

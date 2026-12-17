@@ -1,4 +1,22 @@
-import type { Holiday, Me, MonthTotals, RangeTotals, Rate, Shift, ShiftInput, Workplace, WorkplaceId, WorkplaceInput } from './types';
+import type {
+  Bonus,
+  BonusId,
+  EstimateMonth,
+  EstimateYear,
+  BonusInput,
+  Holiday,
+  Me,
+  MonthTotals,
+  RangeTotals,
+  Rate,
+  Shift,
+  ShiftInput,
+  TaxProfile,
+  TravelEntry,
+  Workplace,
+  WorkplaceId,
+  WorkplaceInput,
+} from './types';
 
 /** An HTTP error response from the API (status >= 400), with the contract's error code when present. */
 export class ApiError extends Error {
@@ -32,6 +50,8 @@ export function createApi(fetchImpl: FetchLike) {
     const init: RequestInit = {
       method,
       credentials: 'same-origin',
+      // Every answer is live data (e.g. the estimate right after a credit-point change): never the HTTP cache.
+      cache: 'no-store',
       headers: body === undefined ? { accept: 'application/json' } : { accept: 'application/json', 'content-type': 'application/json' },
     };
     if (body !== undefined) {
@@ -88,6 +108,21 @@ export function createApi(fetchImpl: FetchLike) {
     updateRate: (id: WorkplaceId, effectiveFrom: string, hourly_rate_agorot: number) =>
       json<Workplace>('PATCH', `/api/workplaces/${id}/rates/${enc(effectiveFrom)}`, { hourly_rate_agorot }),
     deleteRate: (id: WorkplaceId, effectiveFrom: string) => empty('DELETE', `/api/workplaces/${id}/rates/${enc(effectiveFrom)}`),
+    listTravel: (id: WorkplaceId) => json<TravelEntry[]>('GET', `/api/workplaces/${id}/travel`),
+    addTravel: (id: WorkplaceId, entry: TravelEntry) => json<Workplace>('POST', `/api/workplaces/${id}/travel`, entry),
+    updateTravel: (id: WorkplaceId, effectiveFrom: string, monthly_amount_agorot: number) =>
+      json<Workplace>('PATCH', `/api/workplaces/${id}/travel/${enc(effectiveFrom)}`, { monthly_amount_agorot }),
+    deleteTravel: (id: WorkplaceId, effectiveFrom: string) => empty('DELETE', `/api/workplaces/${id}/travel/${enc(effectiveFrom)}`),
+
+    listTaxProfiles: () => json<TaxProfile[]>('GET', '/api/tax-profile'),
+    taxProfile: (year: number) => json<TaxProfile>('GET', `/api/tax-profile/${year}`),
+    putTaxProfile: (year: number, credit_points_hundredths: number | null) =>
+      json<TaxProfile>('PUT', `/api/tax-profile/${year}`, { credit_points_hundredths }),
+
+    listBonuses: (month: string) => json<Bonus[]>('GET', `/api/bonuses?month=${enc(month)}`),
+    createBonus: (input: BonusInput) => json<Bonus>('POST', '/api/bonuses', input),
+    updateBonus: (id: BonusId, input: BonusInput) => json<Bonus>('PUT', `/api/bonuses/${id}`, input),
+    deleteBonus: (id: BonusId) => empty('DELETE', `/api/bonuses/${id}`),
 
     putShift: (shift: ShiftInput) => json<Shift>('PUT', `/api/shifts/${enc(shift.id)}`, shift),
     deleteShift: (id: string) => empty('DELETE', `/api/shifts/${enc(id)}`),
@@ -97,6 +132,9 @@ export function createApi(fetchImpl: FetchLike) {
     totals: (month: string) => json<MonthTotals>('GET', `/api/totals?month=${enc(month)}`),
     /** Totals for any period, e.g. one Sunday..Saturday week (computed by the server, ADR-0004). */
     totalsRange: (from: string, to: string) => json<RangeTotals>('GET', `/api/totals?from=${enc(from)}&to=${enc(to)}`),
+    /** Net-income estimate for one month (crates/rules); figures are an estimate, never tax advice. */
+    estimate: (month: string) => json<EstimateMonth>('GET', `/api/estimate?month=${enc(month)}`),
+    estimateYear: (year: number) => json<EstimateYear>('GET', `/api/estimate/year?year=${year}`),
     holidays: (year: number) => json<Holiday[]>('GET', `/api/holidays?year=${year}`),
   };
 }

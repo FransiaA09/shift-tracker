@@ -1,0 +1,4040 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Shift tracker API",
+    "version": "0.1.0",
+    "description": "Private single-user API. Money in integer agorot, durations in integer minutes, instants in UTC, *_bp in basis points. Errors are {error, message}. Narrative and rules: docs/api-contract.md. Kept in step with crates/api/src/routes.rs by crates/api/tests/openapi.rs. When the server has SHIFT_API_ORIGIN_SECRET set, every request must carry a matching x-origin-secret header (added by the front: Vercel or the staging Caddy, never by the browser); otherwise the answer is 404 with an empty body, before any route (ADR-0002)."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "security": [
+    {
+      "session": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "system"
+    },
+    {
+      "name": "auth"
+    },
+    {
+      "name": "workplaces"
+    },
+    {
+      "name": "tax"
+    },
+    {
+      "name": "bonuses"
+    },
+    {
+      "name": "shifts"
+    },
+    {
+      "name": "calendar"
+    },
+    {
+      "name": "totals"
+    },
+    {
+      "name": "estimate"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "operationId": "health",
+        "tags": [
+          "system"
+        ],
+        "summary": "Liveness and database check (container health check).",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "operationId": "login",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign in; sets the session cookie.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "204": {
+            "description": "Signed in.",
+            "headers": {
+              "Set-Cookie": {
+                "schema": {
+                  "type": "string",
+                  "description": "__Host-session=<token>; Path=/; Max-Age=...; HttpOnly; Secure; SameSite=Strict"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401 invalid_credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_username, invalid_password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429 too_many_attempts (growing delay).",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/recover": {
+      "post": {
+        "operationId": "recover",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Reset the password with the one-time recovery phrase (D6); signs out every session.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecoverRequest"
+              }
+            }
+          }
+        },
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Recovered"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "401 invalid_credentials.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_username, invalid_recovery_phrase, password_too_short, password_too_long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "429 too_many_attempts.",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "operationId": "logout",
+        "tags": [
+          "auth"
+        ],
+        "summary": "End this session; clears the cookie.",
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout-all": {
+      "post": {
+        "operationId": "logoutAll",
+        "tags": [
+          "auth"
+        ],
+        "summary": "End every session.",
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "operationId": "me",
+        "tags": [
+          "auth"
+        ],
+        "summary": "The signed-in user.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/change-password": {
+      "post": {
+        "operationId": "changePassword",
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change the password; signs out every other session.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "description": "403 wrong_password.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_password, password_too_short, password_too_long.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workplaces": {
+      "get": {
+        "operationId": "listWorkplaces",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "All workplaces, archived included (flagged).",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Workplace"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createWorkplace",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Create a workplace.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkplaceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workplace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_name, invalid_colour, invalid_week_days, invalid_date, invalid_daily_standard, invalid_rest_window, invalid_amount, invalid_pay_rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workplaces/{id}": {
+      "put": {
+        "operationId": "updateWorkplace",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Update a workplace (absent optional fields keep their value).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkplaceInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workplace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_name, invalid_colour, invalid_week_days, invalid_date, invalid_daily_standard, invalid_rest_window, invalid_amount, invalid_pay_rule.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workplaces/{id}/archive": {
+      "post": {
+        "operationId": "archiveWorkplace",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Archive (idempotent).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workplaces/{id}/unarchive": {
+      "post": {
+        "operationId": "unarchiveWorkplace",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Unarchive (idempotent).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workplaces/{id}/rates": {
+      "get": {
+        "operationId": "listRates",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Hourly-rate history, oldest first.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Rate"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "putRate",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Add a rate; an existing date is replaced (idempotent).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RateInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created or replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workplace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_date, invalid_amount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workplaces/{id}/rates/{effective_from}": {
+      "patch": {
+        "operationId": "patchRate",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Change the amount of one rate entry.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          },
+          {
+            "name": "effective_from",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RatePatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workplace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found, rate_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_amount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteRate",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Delete one rate entry.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          },
+          {
+            "name": "effective_from",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found, rate_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workplaces/{id}/travel": {
+      "get": {
+        "operationId": "listTravel",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Monthly travel-amount history, oldest first.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Travel"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "postTravel",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Add a travel amount; an existing date is replaced (idempotent).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TravelInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created or replaced.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workplace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_date, invalid_amount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workplaces/{id}/travel/{effective_from}": {
+      "patch": {
+        "operationId": "patchTravel",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Change the amount of one travel entry.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          },
+          {
+            "name": "effective_from",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TravelPatch"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workplace"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found, travel_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_amount.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTravel",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Delete one travel entry.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "description": "Workplace id."
+          },
+          {
+            "name": "effective_from",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: workplace_not_found, travel_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/minimum-wage": {
+      "get": {
+        "operationId": "minimumWage",
+        "tags": [
+          "workplaces"
+        ],
+        "summary": "Minimum wage in force on a date (default today).",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MinimumWage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: not_found (the parameter file holds no figure).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tax-profile": {
+      "get": {
+        "operationId": "listTaxProfiles",
+        "tags": [
+          "tax"
+        ],
+        "summary": "Stored tax years, oldest first.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TaxProfile"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/tax-profile/{year}": {
+      "get": {
+        "operationId": "getTaxProfile",
+        "tags": [
+          "tax"
+        ],
+        "summary": "One tax year (credit points null when not entered).",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 2000,
+              "maximum": 2100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: not_found (year outside 2000-2100).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "putTaxProfile",
+        "tags": [
+          "tax"
+        ],
+        "summary": "Idempotent upsert of a tax year.",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 2000,
+              "maximum": 2100
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxProfileInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxProfile"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_credit_points.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bonuses": {
+      "get": {
+        "operationId": "listBonuses",
+        "tags": [
+          "bonuses"
+        ],
+        "summary": "Bonuses (not deleted), by month, workplace, id.",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Month"
+            },
+            "description": "Mutually exclusive with year."
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 2000,
+              "maximum": 2100
+            }
+          },
+          {
+            "name": "workplace_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Bonus"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createBonus",
+        "tags": [
+          "bonuses"
+        ],
+        "summary": "Create a bonus.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BonusInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bonus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_month, invalid_date, invalid_amount, unknown_workplace, invalid_note.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/bonuses/{id}": {
+      "put": {
+        "operationId": "updateBonus",
+        "tags": [
+          "bonuses"
+        ],
+        "summary": "Full replace (idempotent).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BonusInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bonus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: bonus_not_found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_month, invalid_date, invalid_amount, unknown_workplace, invalid_note.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteBonus",
+        "tags": [
+          "bonuses"
+        ],
+        "summary": "Soft delete (idempotent).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "description": "404: bonus_not_found (never existed).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shifts": {
+      "get": {
+        "operationId": "listShifts",
+        "tags": [
+          "shifts"
+        ],
+        "summary": "Shifts whose start falls on the Asia/Jerusalem dates from..to (inclusive, at most 366 days), oldest first.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Shift"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shifts/open": {
+      "get": {
+        "operationId": "openShift",
+        "tags": [
+          "shifts"
+        ],
+        "summary": "The running shift, or JSON null.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Shift"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shifts/{id}": {
+      "put": {
+        "operationId": "putShift",
+        "tags": [
+          "shifts"
+        ],
+        "summary": "Idempotent upsert (offline queue replays it). Start = end_utc null; stop = same id with end_utc. A closed shift is never reopened.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Client UUID v4, lowercase."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated or unchanged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shift"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shift"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "409": {
+            "description": "409 open_shift_exists (carries open_shift_id).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "410 shift_deleted: drop the queue item.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "$ref": "#/components/responses/UnsupportedMediaType"
+          },
+          "422": {
+            "description": "422: invalid_body, invalid_id, id_mismatch, unknown_workplace, invalid_instant, invalid_range, shift_too_long, break_too_long, invalid_note.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteShift",
+        "tags": [
+          "shifts"
+        ],
+        "summary": "Soft delete (idempotent, also for an unknown id).",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "description": "422 invalid_id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/holidays": {
+      "get": {
+        "operationId": "listHolidays",
+        "tags": [
+          "calendar"
+        ],
+        "summary": "Israeli holidays from a static table (2026-2027; other years return []).",
+        "description": "Either year, or from and to.",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Holiday"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/totals": {
+      "get": {
+        "operationId": "totals",
+        "tags": [
+          "totals"
+        ],
+        "summary": "Hours and gross pay per workplace, computed by crates/rules.",
+        "description": "Either month, or from and to (at most 366 days). Only closed, non-deleted shifts count.",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Month"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Totals"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "$ref": "#/components/responses/InvalidQuery"
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/estimate": {
+      "get": {
+        "operationId": "estimate_month",
+        "tags": [
+          "estimate"
+        ],
+        "summary": "Net-income estimate for one month (combined model; per-employer comparison when a main employer is set).",
+        "description": "Estimate only, never tax advice. Without credit points for the month's year the estimates are null and missing_inputs lists credit_points.",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateMonth"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "description": "422 invalid_query (bad or out-of-range query) or params_not_available (no tax parameters in force).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/estimate/year": {
+      "get": {
+        "operationId": "estimate_year",
+        "tags": [
+          "estimate"
+        ],
+        "summary": "Year view: each month's combined estimate and the annual-liability estimate.",
+        "description": "January to December, or to the current month for the current year. A year after the current one is 422 invalid_query. Without credit points months is empty and annual_estimate null.",
+        "parameters": [
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 2000
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateYear"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "422": {
+            "description": "422 invalid_query (bad or out-of-range query) or params_not_available (no tax parameters in force).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "500 internal",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-session",
+        "description": "Random 256-bit session token set by login (HttpOnly, Secure, SameSite=Strict); the server stores only its SHA-256."
+      }
+    },
+    "schemas": {
+      "Date": {
+        "type": "string",
+        "format": "date",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "description": "Calendar date, YYYY-MM-DD (Asia/Jerusalem where it names a local day)."
+      },
+      "Month": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}$",
+        "description": "Month, YYYY-MM."
+      },
+      "Instant": {
+        "type": "string",
+        "format": "date-time",
+        "description": "UTC instant. Responses always use YYYY-MM-DDTHH:MM:SSZ; requests may carry an offset and sub-seconds (dropped)."
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string",
+            "description": "Stable machine code; the web app maps it to Hebrew."
+          },
+          "message": {
+            "type": "string",
+            "description": "English explanation; never echoes a submitted value."
+          },
+          "open_shift_id": {
+            "type": "string",
+            "description": "Only on 409 open_shift_exists: the id of the shift already open."
+          }
+        },
+        "required": [
+          "error",
+          "message"
+        ]
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "additionalProperties": false
+      },
+      "ChangePasswordRequest": {
+        "type": "object",
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "minLength": 1
+          },
+          "new_password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "additionalProperties": false
+      },
+      "RecoverRequest": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "recovery_phrase": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "new_password": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "username",
+          "recovery_phrase",
+          "new_password"
+        ],
+        "additionalProperties": false
+      },
+      "Me": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "username"
+        ]
+      },
+      "Recovered": {
+        "type": "object",
+        "properties": {
+          "new_recovery_phrase": {
+            "type": "string",
+            "description": "The new one-time recovery phrase, shown once."
+          }
+        },
+        "required": [
+          "new_recovery_phrase"
+        ]
+      },
+      "ScheduleType": {
+        "type": "string",
+        "enum": [
+          "shift_based",
+          "day_five_day"
+        ]
+      },
+      "PayRuleKind": {
+        "type": "string",
+        "enum": [
+          "daily_overtime",
+          "weekly_overtime",
+          "rest_day",
+          "rest_overtime",
+          "night",
+          "holiday"
+        ]
+      },
+      "RestWindow": {
+        "type": "object",
+        "properties": {
+          "start_day": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 6,
+            "description": "0 = Sunday .. 6 = Saturday"
+          },
+          "start_minute": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "end_day": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "end_minute": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 1439,
+            "description": "Exclusive; the window may wrap past Saturday."
+          }
+        },
+        "required": [
+          "start_day",
+          "start_minute",
+          "end_day",
+          "end_minute"
+        ],
+        "additionalProperties": false,
+        "description": "Weekly rest window in local time; null on a workplace = the whole Saturday."
+      },
+      "PayRule": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/PayRuleKind"
+          },
+          "after_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 10080,
+            "description": "Tier start (overtime kinds) or weekly standard; null for other kinds."
+          },
+          "percent_bp": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "Basis points: 12500 = 125 %."
+          }
+        },
+        "required": [
+          "kind",
+          "percent_bp"
+        ],
+        "additionalProperties": false
+      },
+      "Workplace": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "colour": {
+            "type": "string",
+            "pattern": "^#[0-9a-f]{6}$",
+            "description": "#rrggbb, lowercase"
+          },
+          "schedule_type": {
+            "$ref": "#/components/schemas/ScheduleType"
+          },
+          "week_days": {
+            "type": "integer",
+            "format": "int64",
+            "enum": [
+              5,
+              6
+            ]
+          },
+          "start_date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "daily_standard_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "daily_standard_before_rest_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "rest_window": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RestWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekly_counts_all_hours": {
+            "type": "boolean"
+          },
+          "night_day_standard_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "travel_enabled": {
+            "type": "boolean"
+          },
+          "travel_monthly_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Travel amount in force today (0 when none)."
+          },
+          "ni_enabled": {
+            "type": "boolean"
+          },
+          "health_enabled": {
+            "type": "boolean"
+          },
+          "shift_work_credit_enabled": {
+            "type": "boolean"
+          },
+          "main_employer": {
+            "type": "boolean"
+          },
+          "archived": {
+            "type": "boolean"
+          },
+          "current_rate_agorot": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Rate in force today; null when none."
+          },
+          "below_minimum_wage": {
+            "type": "boolean"
+          },
+          "pay_rules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayRule"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "colour",
+          "schedule_type",
+          "week_days",
+          "start_date",
+          "daily_standard_minutes",
+          "daily_standard_before_rest_minutes",
+          "rest_window",
+          "weekly_counts_all_hours",
+          "night_day_standard_minutes",
+          "travel_enabled",
+          "travel_monthly_agorot",
+          "ni_enabled",
+          "health_enabled",
+          "shift_work_credit_enabled",
+          "main_employer",
+          "archived",
+          "current_rate_agorot",
+          "below_minimum_wage",
+          "pay_rules"
+        ]
+      },
+      "WorkplaceInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-Fa-f]{6}$"
+          },
+          "schedule_type": {
+            "$ref": "#/components/schemas/ScheduleType"
+          },
+          "week_days": {
+            "type": "integer",
+            "format": "int64",
+            "enum": [
+              5,
+              6
+            ]
+          },
+          "start_date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "daily_standard_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 1440
+          },
+          "daily_standard_before_rest_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Absent = keep; null = the law."
+          },
+          "rest_window": {
+            "description": "Absent = keep; null = the whole Saturday.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RestWindow"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "weekly_counts_all_hours": {
+            "type": "boolean",
+            "description": "Absent = keep (false on create)."
+          },
+          "night_day_standard_minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "Absent = keep; null = the law."
+          },
+          "travel_enabled": {
+            "type": "boolean"
+          },
+          "travel_monthly_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Absent = keep (0 on create)."
+          },
+          "ni_enabled": {
+            "type": "boolean"
+          },
+          "health_enabled": {
+            "type": "boolean"
+          },
+          "shift_work_credit_enabled": {
+            "type": "boolean",
+            "description": "Absent = keep (false on create)."
+          },
+          "main_employer": {
+            "type": "boolean",
+            "description": "Absent = keep; true clears it on every other workplace."
+          },
+          "pay_rules": {
+            "description": "Absent = keep; present = replace all.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PayRule"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "colour",
+          "schedule_type",
+          "week_days",
+          "start_date",
+          "travel_enabled",
+          "ni_enabled",
+          "health_enabled"
+        ],
+        "additionalProperties": false
+      },
+      "Rate": {
+        "type": "object",
+        "properties": {
+          "effective_from": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "hourly_rate_agorot": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "below_minimum_wage": {
+            "type": "boolean",
+            "description": "Against the minimum in force on effective_from."
+          }
+        },
+        "required": [
+          "effective_from",
+          "hourly_rate_agorot",
+          "below_minimum_wage"
+        ]
+      },
+      "RateInput": {
+        "type": "object",
+        "properties": {
+          "effective_from": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "hourly_rate_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "effective_from",
+          "hourly_rate_agorot"
+        ],
+        "additionalProperties": false
+      },
+      "RatePatch": {
+        "type": "object",
+        "properties": {
+          "hourly_rate_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "hourly_rate_agorot"
+        ],
+        "additionalProperties": false
+      },
+      "Travel": {
+        "type": "object",
+        "properties": {
+          "effective_from": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "monthly_amount_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "0 stops travel from this date."
+          }
+        },
+        "required": [
+          "effective_from",
+          "monthly_amount_agorot"
+        ]
+      },
+      "TravelInput": {
+        "type": "object",
+        "properties": {
+          "effective_from": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "monthly_amount_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "effective_from",
+          "monthly_amount_agorot"
+        ],
+        "additionalProperties": false
+      },
+      "TravelPatch": {
+        "type": "object",
+        "properties": {
+          "monthly_amount_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "monthly_amount_agorot"
+        ],
+        "additionalProperties": false
+      },
+      "MinimumWage": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "effective_from": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "hourly_agorot": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "monthly_agorot": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "params_version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "effective_from",
+          "hourly_agorot",
+          "monthly_agorot",
+          "params_version"
+        ]
+      },
+      "TaxProfile": {
+        "type": "object",
+        "properties": {
+          "tax_year": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 2000,
+            "maximum": 2100
+          },
+          "credit_points_hundredths": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "225 = 2.25 points; null = not entered."
+          }
+        },
+        "required": [
+          "tax_year",
+          "credit_points_hundredths"
+        ]
+      },
+      "TaxProfileInput": {
+        "type": "object",
+        "properties": {
+          "credit_points_hundredths": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "credit_points_hundredths"
+        ],
+        "additionalProperties": false
+      },
+      "Bonus": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "workplace_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "month": {
+            "$ref": "#/components/schemas/Month"
+          },
+          "paid_on": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "workplace_id",
+          "month",
+          "paid_on",
+          "amount_agorot",
+          "note"
+        ]
+      },
+      "BonusInput": {
+        "type": "object",
+        "properties": {
+          "workplace_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "month": {
+            "$ref": "#/components/schemas/Month"
+          },
+          "paid_on": {
+            "description": "Inside month, or null.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 100000000
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000,
+            "description": "At most 2000 characters; blank becomes null."
+          }
+        },
+        "required": [
+          "workplace_id",
+          "month",
+          "amount_agorot"
+        ],
+        "additionalProperties": false
+      },
+      "ShiftSource": {
+        "type": "string",
+        "enum": [
+          "clock",
+          "manual"
+        ]
+      },
+      "Shift": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client-generated UUID v4, lowercase."
+          },
+          "workplace_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "start_utc": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "end_utc": {
+            "description": "Null while running.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "break_minutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "source": {
+            "$ref": "#/components/schemas/ShiftSource"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "$ref": "#/components/schemas/Instant"
+          }
+        },
+        "required": [
+          "id",
+          "workplace_id",
+          "start_utc",
+          "end_utc",
+          "break_minutes",
+          "source",
+          "note",
+          "updated_at"
+        ]
+      },
+      "ShiftInput": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Optional; must equal the path id."
+          },
+          "workplace_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "start_utc": {
+            "$ref": "#/components/schemas/Instant"
+          },
+          "end_utc": {
+            "description": "Absent or null = running.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Instant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "break_minutes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "Default 0; at most 1440 and not longer than the shift."
+          },
+          "source": {
+            "$ref": "#/components/schemas/ShiftSource"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "workplace_id",
+          "start_utc",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "Holiday": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "key": {
+            "type": "string",
+            "description": "Stable id for he.json, e.g. yom_haatzmaut."
+          },
+          "name_he": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "rest_day",
+              "eve",
+              "chol_hamoed",
+              "observance"
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "key",
+          "name_he",
+          "kind"
+        ]
+      },
+      "OvertimeBucket": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "overtime",
+              "rest_day",
+              "rest_day_overtime"
+            ]
+          },
+          "rate_bp": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "kind",
+          "rate_bp",
+          "minutes"
+        ]
+      },
+      "Week": {
+        "type": "object",
+        "properties": {
+          "week_start": {
+            "description": "Sunday.",
+            "$ref": "#/components/schemas/Date"
+          },
+          "worked_minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gross_agorot": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "week_start",
+          "worked_minutes",
+          "gross_agorot"
+        ]
+      },
+      "Day": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "worked_minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gross_agorot": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "night_work": {
+            "type": "boolean"
+          },
+          "hourly_rate_agorot": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        },
+        "required": [
+          "date",
+          "worked_minutes",
+          "gross_agorot",
+          "night_work",
+          "hourly_rate_agorot"
+        ]
+      },
+      "WorkplaceTotals": {
+        "type": "object",
+        "properties": {
+          "workplace_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "worked_minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "regular_minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "overtime_minutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OvertimeBucket"
+            }
+          },
+          "gross_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Wages only."
+          },
+          "bonus_agorot": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Bonuses of the months wholly inside the period; separate from gross."
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Week"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Day"
+            }
+          }
+        },
+        "required": [
+          "workplace_id",
+          "worked_minutes",
+          "regular_minutes",
+          "overtime_minutes",
+          "gross_agorot",
+          "bonus_agorot",
+          "weeks",
+          "days"
+        ]
+      },
+      "Combined": {
+        "type": "object",
+        "properties": {
+          "worked_minutes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "gross_agorot": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "bonus_agorot": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "weeks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Week"
+            }
+          }
+        },
+        "required": [
+          "worked_minutes",
+          "gross_agorot",
+          "bonus_agorot",
+          "weeks"
+        ]
+      },
+      "Warning": {
+        "type": "object",
+        "description": "Non-blocking finding. date for day warnings, week_start for weekly ones; minutes where relevant.",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "missing_rate",
+              "day_over_legal_maximum",
+              "weekly_overtime_over_legal_maximum",
+              "overlapping_shifts",
+              "rest_day_overtime_rate_unverified"
+            ]
+          },
+          "workplace_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "date": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "week_start": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "minutes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "kind",
+          "workplace_id"
+        ]
+      },
+      "Totals": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "description": "Null for the from/to form.",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Month"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "to": {
+            "$ref": "#/components/schemas/Date"
+          },
+          "workplaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkplaceTotals"
+            }
+          },
+          "combined": {
+            "$ref": "#/components/schemas/Combined"
+          },
+          "params_version": {
+            "type": "string"
+          },
+          "unverified_params": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Warning"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "from",
+          "to",
+          "workplaces",
+          "combined",
+          "params_version",
+          "unverified_params",
+          "warnings"
+        ]
+      },
+      "DeductionFlags": {
+        "type": "object",
+        "properties": {
+          "national_insurance": {
+            "type": "boolean"
+          },
+          "health_tax": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "national_insurance",
+          "health_tax"
+        ]
+      },
+      "WorkplaceMonth": {
+        "type": "object",
+        "properties": {
+          "workplace_id": {
+            "type": "integer"
+          },
+          "hours_gross": {
+            "type": "integer",
+            "description": "Agorot; the month's gross from hours (as /api/totals)."
+          },
+          "bonuses": {
+            "type": "integer",
+            "description": "Agorot."
+          },
+          "travel_amount": {
+            "type": "integer",
+            "description": "Agorot; travel in force on the month's last day, 0 when travel_enabled is off."
+          },
+          "work_days": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "deduct": {
+            "$ref": "#/components/schemas/DeductionFlags"
+          }
+        },
+        "required": [
+          "workplace_id",
+          "hours_gross",
+          "bonuses",
+          "travel_amount",
+          "work_days",
+          "deduct"
+        ],
+        "description": "One workplace's inputs for the month, as handed to crates/rules."
+      },
+      "TravelTaxTreatment": {
+        "type": "object",
+        "properties": {
+          "income_tax": {
+            "type": "boolean"
+          },
+          "national_insurance": {
+            "type": "boolean"
+          },
+          "health_tax": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "income_tax",
+          "national_insurance",
+          "health_tax"
+        ]
+      },
+      "TravelEstimate": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "integer"
+          },
+          "work_days": {
+            "type": "integer"
+          },
+          "cap": {
+            "type": "integer"
+          },
+          "over_cap": {
+            "type": "boolean"
+          },
+          "tax_treatment": {
+            "$ref": "#/components/schemas/TravelTaxTreatment"
+          }
+        },
+        "required": [
+          "amount",
+          "work_days",
+          "cap",
+          "over_cap",
+          "tax_treatment"
+        ]
+      },
+      "ContributionLine": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "national_insurance",
+              "health_tax"
+            ]
+          },
+          "insured_income": {
+            "type": "integer"
+          },
+          "reduced_slice": {
+            "type": "integer"
+          },
+          "full_slice": {
+            "type": "integer"
+          },
+          "above_ceiling": {
+            "type": "integer"
+          },
+          "reduced_rate_bp": {
+            "type": "integer"
+          },
+          "full_rate_bp": {
+            "type": "integer"
+          },
+          "applied": {
+            "type": "boolean"
+          },
+          "amount": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "insured_income",
+          "reduced_slice",
+          "full_slice",
+          "above_ceiling",
+          "reduced_rate_bp",
+          "full_rate_bp",
+          "applied",
+          "amount"
+        ]
+      },
+      "IncomeTaxEstimate": {
+        "type": "object",
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "annual"
+            ]
+          },
+          "taxable_income": {
+            "type": "integer"
+          },
+          "bracket_tax": {
+            "type": "integer"
+          },
+          "surtax": {
+            "type": "integer"
+          },
+          "tax_before_credits": {
+            "type": "integer"
+          },
+          "credit_points": {
+            "type": "integer",
+            "description": "Hundredths (225 = 2.25)."
+          },
+          "credit_value": {
+            "type": "integer"
+          },
+          "credit_used": {
+            "type": "integer"
+          },
+          "estimated_tax": {
+            "type": "integer"
+          },
+          "marginal_rate_bp": {
+            "type": "integer"
+          },
+          "unverified_params": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "period",
+          "taxable_income",
+          "estimated_tax",
+          "credit_points"
+        ],
+        "description": "Income-tax estimate (crates/rules tax.rs); further fields may appear."
+      },
+      "EmployerWithholding": {
+        "type": "object",
+        "properties": {
+          "basis": {
+            "type": "string",
+            "enum": [
+              "main",
+              "secondary_max_rate",
+              "secondary_coordinated"
+            ]
+          },
+          "stacked_above": {
+            "type": "integer"
+          },
+          "flat_rate_bp": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "credit_points": {
+            "type": "integer"
+          },
+          "tax_before_credits": {
+            "type": "integer"
+          },
+          "credit_used": {
+            "type": "integer"
+          },
+          "national_insurance": {
+            "$ref": "#/components/schemas/ContributionLine"
+          },
+          "health_tax": {
+            "$ref": "#/components/schemas/ContributionLine"
+          }
+        },
+        "required": [
+          "basis",
+          "stacked_above",
+          "flat_rate_bp",
+          "credit_points",
+          "tax_before_credits",
+          "credit_used",
+          "national_insurance",
+          "health_tax"
+        ]
+      },
+      "WorkplaceLines": {
+        "type": "object",
+        "properties": {
+          "workplace_id": {
+            "type": "integer"
+          },
+          "hours_gross": {
+            "type": "integer"
+          },
+          "bonuses": {
+            "type": "integer"
+          },
+          "travel": {
+            "$ref": "#/components/schemas/TravelEstimate"
+          },
+          "gross": {
+            "type": "integer"
+          },
+          "taxable_income": {
+            "type": "integer"
+          },
+          "national_insurance_base": {
+            "type": "integer"
+          },
+          "health_tax_base": {
+            "type": "integer"
+          },
+          "income_tax": {
+            "type": "integer"
+          },
+          "national_insurance": {
+            "type": "integer"
+          },
+          "health_tax": {
+            "type": "integer"
+          },
+          "total_deductions": {
+            "type": "integer"
+          },
+          "net": {
+            "type": "integer"
+          },
+          "withholding": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/EmployerWithholding"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "workplace_id",
+          "hours_gross",
+          "bonuses",
+          "travel",
+          "gross",
+          "taxable_income",
+          "national_insurance_base",
+          "health_tax_base",
+          "income_tax",
+          "national_insurance",
+          "health_tax",
+          "total_deductions",
+          "net",
+          "withholding"
+        ]
+      },
+      "CombinedDetail": {
+        "type": "object",
+        "properties": {
+          "income_tax": {
+            "$ref": "#/components/schemas/IncomeTaxEstimate"
+          },
+          "national_insurance": {
+            "$ref": "#/components/schemas/ContributionLine"
+          },
+          "health_tax": {
+            "$ref": "#/components/schemas/ContributionLine"
+          }
+        },
+        "required": [
+          "income_tax",
+          "national_insurance",
+          "health_tax"
+        ]
+      },
+      "MonthEstimate": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "enum": [
+              "combined",
+              "per_employer"
+            ]
+          },
+          "workplaces": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkplaceLines"
+            }
+          },
+          "gross": {
+            "type": "integer"
+          },
+          "taxable_income": {
+            "type": "integer"
+          },
+          "income_tax": {
+            "type": "integer"
+          },
+          "national_insurance": {
+            "type": "integer"
+          },
+          "health_tax": {
+            "type": "integer"
+          },
+          "total_deductions": {
+            "type": "integer"
+          },
+          "net": {
+            "type": "integer"
+          },
+          "combined": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CombinedDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unverified_params": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "model",
+          "workplaces",
+          "gross",
+          "taxable_income",
+          "income_tax",
+          "national_insurance",
+          "health_tax",
+          "total_deductions",
+          "net",
+          "combined",
+          "unverified_params"
+        ],
+        "description": "A month estimate (הערכה) from crates/rules; every amount in agorot; never tax advice."
+      },
+      "EstimateMonth": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "$ref": "#/components/schemas/Month"
+          },
+          "tax_year": {
+            "type": "integer"
+          },
+          "credit_points_hundredths": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing_inputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "credit_points"
+              ]
+            }
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkplaceMonth"
+            }
+          },
+          "combined_estimate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MonthEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "per_employer_estimate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MonthEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "per_employer_setup": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "main_workplace_id": {
+                    "type": "integer"
+                  },
+                  "secondary": {
+                    "type": "string",
+                    "enum": [
+                      "max_rate",
+                      "coordinated"
+                    ]
+                  }
+                },
+                "required": [
+                  "main_workplace_id",
+                  "secondary"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "params_version": {
+            "type": "string"
+          },
+          "unverified_params": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "month",
+          "tax_year",
+          "credit_points_hundredths",
+          "missing_inputs",
+          "inputs",
+          "combined_estimate",
+          "per_employer_estimate",
+          "per_employer_setup",
+          "params_version",
+          "unverified_params"
+        ]
+      },
+      "EstimateYearMonth": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "$ref": "#/components/schemas/Month"
+          },
+          "gross": {
+            "type": "integer"
+          },
+          "taxable_income": {
+            "type": "integer"
+          },
+          "income_tax": {
+            "type": "integer"
+          },
+          "national_insurance": {
+            "type": "integer"
+          },
+          "health_tax": {
+            "type": "integer"
+          },
+          "total_deductions": {
+            "type": "integer"
+          },
+          "net": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "month",
+          "gross",
+          "taxable_income",
+          "income_tax",
+          "national_insurance",
+          "health_tax",
+          "total_deductions",
+          "net"
+        ]
+      },
+      "AnnualLiabilityEstimate": {
+        "type": "object",
+        "properties": {
+          "months": {
+            "type": "integer"
+          },
+          "liability": {
+            "$ref": "#/components/schemas/IncomeTaxEstimate"
+          },
+          "withheld": {
+            "type": "integer"
+          },
+          "difference": {
+            "type": "integer"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "expected_refund",
+              "balance_due",
+              "even"
+            ]
+          },
+          "unverified_params": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "months",
+          "liability",
+          "withheld",
+          "difference",
+          "outcome",
+          "unverified_params"
+        ]
+      },
+      "EstimateYear": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer"
+          },
+          "credit_points_hundredths": {
+            "oneOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "missing_inputs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "credit_points"
+              ]
+            }
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EstimateYearMonth"
+            }
+          },
+          "annual_estimate": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/AnnualLiabilityEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "params_version": {
+            "type": "string"
+          },
+          "unverified_params": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "year",
+          "credit_points_hundredths",
+          "missing_inputs",
+          "months",
+          "annual_estimate",
+          "params_version",
+          "unverified_params"
+        ]
+      }
+    },
+    "responses": {
+      "NoContent": {
+        "description": "Done; no body."
+      },
+      "Unauthenticated": {
+        "description": "401 unauthenticated: no valid session cookie (an expired cookie is cleared).",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InvalidInput": {
+        "description": "422 invalid input: invalid_body (wrong JSON or unknown field) or a specific code listed in the operation.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "UnsupportedMediaType": {
+        "description": "415 unsupported_media_type: Content-Type must be application/json.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "InvalidQuery": {
+        "description": "422 invalid_query: query parameters missing or invalid.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -11,6 +11,21 @@ Run from the repo root. Shortcut: `C="docker compose -f infra/compose.staging.ym
 ## Health
 `curl -s http://127.0.0.1:8180/api/health` -> `{"status":"ok"}`
 
+## Origin secret (ADR-0002)
+- The API refuses every request (404, empty body) whose `x-origin-secret` header does not match
+  `SHIFT_API_ORIGIN_SECRET` (at least 32 characters). Unset = no check (local `cargo run` only;
+  the API logs a warning). Startup log shows `origin-secret check on` when set.
+- Who adds it: Caddy in the web container (staging and the production local front) and the Vercel
+  rewrite (`ORIGIN_SECRET`). The browser never sees it. Same value in the env file and in Vercel.
+- Check: `curl -s http://127.0.0.1:8180/api/health` → `{"status":"ok"}` (through Caddy).
+  A direct call to the api container or the ts.net address without the header → 404.
+- Rotation without downtime:
+  1. Put the old value in `SHIFT_API_ORIGIN_SECRET_PREVIOUS`, a new one in
+     `SHIFT_API_ORIGIN_SECRET` (`openssl rand -hex 32`), then `$C up -d` (api and web restart).
+  2. Set the new value as `ORIGIN_SECRET` in Vercel and redeploy.
+  3. Remove `SHIFT_API_ORIGIN_SECRET_PREVIOUS` and `$C up -d` again.
+- `SHIFT_API_ORIGIN_SECRET_PREVIOUS` alone (without the current one) is a startup error.
+
 ## Create the first user / emergency reset (after T1.3)
 - `$C exec api shift-api user create` (password asked on the terminal; recovery phrase shown once, keep it off the phone)
 - `$C exec api shift-api admin reset-password`

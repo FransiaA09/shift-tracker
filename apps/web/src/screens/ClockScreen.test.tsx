@@ -38,11 +38,11 @@ afterEach(() => {
 });
 
 describe('clock screen', () => {
-  it('releasing before 3 seconds changes nothing', async () => {
+  it('releasing before the hold time changes nothing', async () => {
     const server = setup();
     const { services } = await renderApp(server);
     const button = await holdButton(t('clock.hold_to_start'));
-    hold(button, HOLD_MS - 200);
+    hold(button, HOLD_MS - 100);
     fireEvent.pointerUp(button, { button: 0 });
     act(() => {
       vi.advanceTimersByTime(1000);

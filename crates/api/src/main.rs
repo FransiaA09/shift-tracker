@@ -80,7 +80,12 @@ async fn run(config: Config) -> Result<(), Box<dyn std::error::Error>> {
     let listener = tokio::net::TcpListener::bind(config.bind).await?;
     tracing::info!(bind = %listener.local_addr()?, "listening");
 
-    let state = AppState::new(pool.clone())?;
+    if config.origin_secrets.is_enabled() {
+        tracing::info!("origin-secret check on");
+    } else {
+        tracing::warn!("no origin secret configured; every request is accepted (local only)");
+    }
+    let state = AppState::new(pool.clone())?.with_origin_secrets(config.origin_secrets.clone());
     server::serve(listener, state, server::shutdown_signal()).await?;
 
     pool.close().await;

@@ -77,7 +77,7 @@ fn spot_values_convert_to_agorot() {
 }
 
 #[test]
-fn conflicts_are_open_or_resolved_and_c9_is_the_only_open_one() {
+fn no_conflict_is_open_after_c9_was_resolved_at_t4_1() {
     let p = loaded();
     let open: Vec<&str> = p
         .conflicts
@@ -85,17 +85,16 @@ fn conflicts_are_open_or_resolved_and_c9_is_the_only_open_one() {
         .filter(|c| c.status == ConflictStatus::Open)
         .map(|c| c.id.as_str())
         .collect();
-    assert_eq!(
-        open,
-        ["C9"],
-        "a new open conflict must be reported to the conductor"
+    assert!(
+        open.is_empty(),
+        "a new open conflict must be reported to the conductor: {open:?}"
     );
     for c in &p.conflicts {
         if c.status == ConflictStatus::Resolved {
             assert!(c.resolved_at.is_some(), "{} resolved without date", c.id);
         }
     }
-    // C9's parameter is held at to_verify, not conflict.
+    // C9's parameter stays to_verify (the five-day rule is an Inference).
     let c9 = p
         .entries("annual_leave", "gross_to_net_conversion")
         .expect("C9 entry");

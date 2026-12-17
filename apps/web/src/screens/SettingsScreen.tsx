@@ -5,8 +5,9 @@ import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
 import { t } from '../i18n';
 import { useServices } from '../services';
+import { TaxProfileSection } from './TaxProfileSection';
 
-/** Account settings: password change and sign-out (this device or everywhere). */
+/** Settings: tax profile (credit points), password change and sign-out (this device or everywhere). */
 export function SettingsScreen({ onSignedOut }: { readonly onSignedOut: () => void }) {
   const { api } = useServices();
   const uid = useId();
@@ -47,6 +48,7 @@ export function SettingsScreen({ onSignedOut }: { readonly onSignedOut: () => vo
   return (
     <Screen id="settings" title={t('screens.settings.title')}>
       {me.status === 'ok' && <p>{t('settings.signed_in_as', { username: me.data.username })}</p>}
+      <TaxProfileSection />
       <form
         className="form card"
         noValidate

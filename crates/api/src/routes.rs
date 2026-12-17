@@ -1,5 +1,6 @@
 //! HTTP routes. `/api/health`, `/api/auth/login` and `/api/auth/recover` are public; every other
 //! route goes in the `private` router behind the session middleware (401 without a valid cookie).
+//! Every request first passes the origin-secret check (`origin.rs`, ADR-0002) when configured.
 
 use axum::extract::State;
 use axum::http::StatusCode;
@@ -9,7 +10,9 @@ use axum::{Json, Router};
 use serde::Serialize;
 
 use crate::auth::handlers;
-use crate::{AppState, holidays, shifts, totals, workplaces};
+use crate::{
+    AppState, bonuses, estimate, holidays, origin, shifts, tax_profile, totals, travel, workplaces,
+};
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct Health {
@@ -41,12 +44,32 @@ pub fn router(state: AppState) -> Router {
             "/api/workplaces/{id}/rates/{effective_from}",
             delete(workplaces::delete_rate).patch(workplaces::patch_rate),
         )
+        .route(
+            "/api/workplaces/{id}/travel",
+            get(travel::list).post(travel::post),
+        )
+        .route(
+            "/api/workplaces/{id}/travel/{effective_from}",
+            delete(travel::delete).patch(travel::patch),
+        )
         .route("/api/minimum-wage", get(workplaces::get_minimum_wage))
+        .route("/api/tax-profile", get(tax_profile::list))
+        .route(
+            "/api/tax-profile/{year}",
+            get(tax_profile::get).put(tax_profile::put),
+        )
+        .route("/api/bonuses", get(bonuses::list).post(bonuses::create))
+        .route(
+            "/api/bonuses/{id}",
+            put(bonuses::update).delete(bonuses::delete),
+        )
         .route("/api/shifts", get(shifts::list))
         .route("/api/shifts/open", get(shifts::open))
         .route("/api/shifts/{id}", put(shifts::put).delete(shifts::delete))
         .route("/api/holidays", get(holidays::list))
         .route("/api/totals", get(totals::get))
+        .route("/api/estimate", get(estimate::month))
+        .route("/api/estimate/year", get(estimate::year))
         .route_layer(from_fn_with_state(state.clone(), handlers::require_session));
 
     Router::new()
@@ -54,6 +77,10 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/login", post(handlers::login))
         .route("/api/auth/recover", post(handlers::recover))
         .merge(private)
+        .layer(from_fn_with_state(
+            state.origin_secrets.clone(),
+            origin::require_origin,
+        ))
         .with_state(state)
 }
 

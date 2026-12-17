@@ -5,7 +5,7 @@ Read this first in the next session, then `CLAUDE.md`, `TASKS.md`, `docs/DECISIO
 ## How the owner wants to work
 - **Light process (D14):** private hobby app. Decide small things yourself, keep reports short. Only gates **G2** and **G4** stop for the owner. Ask only about app behaviour or owner actions.
 - **Never push to GitHub until the owner says the project is finished.** Commit locally at the end of each round. Remote: `origin` = github.com/FransiaA09/shift-tracker (private); local identity is set for this repo only.
-- **Testing:** while working, run only the tests for what changed. Run the full suite once, right before a commit. Give delegated agents the same instruction.
+- **Testing:** run only small targeted tests for what changed, also before local commits. The full suite runs once, at the end of Phase 5 (owner, 2026-12-17). Give delegated agents the same instruction.
 - Agents are slow: do small or focused pieces directly; delegate big pieces and run them in parallel only when their paths don't overlap.
 - Write to the owner in Hebrew when they write in Hebrew.
 - Tax/labour numbers live only in `crates/rules/params/2026.json`. Contract terms are per-workplace data the owner enters.
@@ -26,9 +26,7 @@ Read this first in the next session, then `CLAUDE.md`, `TASKS.md`, `docs/DECISIO
 Last full run: Rust **121 passed** (fmt, clippy, deny, audit clean); web **180 passed**, lint, typecheck and build OK. Staging was rebuilt and API smoke-tested: hand calculations matched (₪975.00; owner's weekly example ₪3,600.00).
 
 ## Left to do
-**Waiting for the owner (questions):**
-1. Is Yom Ha'atzmaut paid as a holiday (currently: yes)?
-2. Is the seventh day of Pesach one day, like Shavuot (currently: yes)?
+**Owner answers 2026-12-17:** Yom Ha'atzmaut is paid as a holiday; the seventh day of Pesach is one day. Both match the code (recorded in D16).
 
 **Owner actions:**
 - Open http://127.0.0.1:8180 with **Ctrl+Shift+R** (the service worker caches old builds) and try the new design, the week view and the time fields. Test login: `smoke` / password in the session scratchpad (throwaway account); create a real account with `docker compose -f infra/compose.staging.yml exec -it api shift-api user create <name>`. Staging holds smoke test data and can be wiped on request.

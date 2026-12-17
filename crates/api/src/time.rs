@@ -38,6 +38,21 @@ pub fn parse_date(text: &str) -> Option<Date> {
     Date::new(year, month, day).ok()
 }
 
+/// Parses a strict `YYYY-MM` month into its first day.
+#[must_use]
+pub fn parse_month(text: &str) -> Option<Date> {
+    if text.len() != 7 {
+        return None;
+    }
+    parse_date(&format!("{text}-01"))
+}
+
+/// Formats the month of `date` as `YYYY-MM`.
+#[must_use]
+pub fn format_month(date: Date) -> String {
+    format!("{:04}-{:02}", date.year(), date.month())
+}
+
 /// Formats a date as `YYYY-MM-DD`.
 #[must_use]
 pub fn format_date(date: Date) -> String {
@@ -110,6 +125,10 @@ mod tests {
             assert!(parse_date(bad).is_none(), "{bad}");
         }
         assert_eq!(format_date(parse_date("2026-01-05").unwrap()), "2026-01-05");
+        assert_eq!(format_month(parse_month("2026-02").unwrap()), "2026-02");
+        for bad in ["2026-13", "2026-2", "2026-02-01", "202602", "2026-0x"] {
+            assert!(parse_month(bad).is_none(), "{bad}");
+        }
     }
 
     #[test]

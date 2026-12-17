@@ -7,6 +7,8 @@ import { t } from '../i18n';
 import { formatAgorot, formatBasisPoints } from '../lib/money';
 import { addMonths, formatDuration, formatMonthTitle, formatShortDate, jerusalemDate, monthOf } from '../lib/time';
 import { useServices } from '../services';
+import { BonusesSection } from './BonusesSection';
+import { MonthEstimateCard, useEstimate, YearEstimateSection } from './EstimateSection';
 import { useWorkplaces } from './ClockScreen';
 
 type View = 'combined' | 'workplace' | 'week';
@@ -51,6 +53,8 @@ export function TotalsScreen() {
   const [month, setMonth] = useState(() => monthOf(jerusalemDate(new Date(now()))));
   const [view, setView] = useState<View>('combined');
   const totals = useTotals(month);
+  // Fetched on every visit to this screen: a credit-point change in settings shows on the next load.
+  const estimate = useEstimate(month);
   const workplaces = useWorkplaces();
   const list = workplaces.status === 'ok' ? workplaces.data.list : [];
 
@@ -78,7 +82,57 @@ export function TotalsScreen() {
       {totals.status === 'loading' && <p role="status">{t('common.loading')}</p>}
       {totals.status === 'error' && <p role="alert">{errorMessage(totals.error)}</p>}
       {totals.status === 'ok' && <TotalsBody totals={totals.data} workplaces={list} view={view} />}
+      {totals.status === 'ok' && view === 'combined' && <MonthEstimateCard estimate={estimate} workplaces={list} />}
+      {view === 'combined' && <YearEstimateSection key={month.slice(0, 4)} year={Number(month.slice(0, 4))} />}
+      <BonusesSection
+        month={month}
+        workplaces={list}
+        onChanged={() => {
+          totals.reload();
+          estimate.reload();
+        }}
+      />
     </Screen>
+  );
+}
+
+/**
+ * Wages plus bonuses, both as returned by the server (contract: gross + bonus = income before travel).
+ * Adding two server totals is display arithmetic, not pay arithmetic (ADR-0004): no rate is applied.
+ */
+export function incomeBeforeTravel(grossAgorot: number, bonusAgorot: number | undefined): number {
+  return grossAgorot + (bonusAgorot ?? 0);
+}
+
+/** Wage gross and bonus (and, with `withTotal`, their sum) as lines of a stats list. */
+function IncomeRows({
+  grossAgorot,
+  bonusAgorot,
+  withTotal,
+}: {
+  readonly grossAgorot: number;
+  readonly bonusAgorot: number | undefined;
+  readonly withTotal: boolean;
+}) {
+  return (
+    <>
+      <dt>{t('totals.gross_wages')}</dt>
+      <dd>
+        <bdi>{formatAgorot(grossAgorot)}</bdi>
+      </dd>
+      <dt>{t('totals.bonus')}</dt>
+      <dd>
+        <bdi>{formatAgorot(bonusAgorot ?? 0)}</bdi>
+      </dd>
+      {withTotal && (
+        <>
+          <dt className="stat-strong">{t('totals.income_total')}</dt>
+          <dd className="stat-strong">
+            <bdi>{formatAgorot(incomeBeforeTravel(grossAgorot, bonusAgorot))}</bdi>
+          </dd>
+        </>
+      )}
+    </>
   );
 }
 
@@ -117,10 +171,7 @@ export function TotalsBody({ totals, workplaces, view }: { readonly totals: Mont
                 {w.overtime_minutes.map((o) => (
                   <OvertimeRow key={o.rate_bp} rateBp={o.rate_bp} minutes={o.minutes} />
                 ))}
-                <dt>{t('totals.gross')}</dt>
-                <dd>
-                  <bdi>{formatAgorot(w.gross_agorot)}</bdi>
-                </dd>
+                <IncomeRows grossAgorot={w.gross_agorot} bonusAgorot={w.bonus_agorot} withTotal />
               </dl>
             </article>
           );
@@ -173,13 +224,16 @@ export function CombinedTotals({ totals, workplaces }: { readonly totals: MonthT
           </p>
         </div>
         <div className="stat-card stat-card-money">
-          <p className="stat-label">{t('totals.gross')}</p>
+          <p className="stat-label">{t('totals.income_total')}</p>
           <p className="stat-big">
-            <bdi>{formatAgorot(totals.combined.gross_agorot)}</bdi>
+            <bdi>{formatAgorot(incomeBeforeTravel(totals.combined.gross_agorot, totals.combined.bonus_agorot))}</bdi>
           </p>
           <p className="stat-note">{t('week.estimate_note')}</p>
         </div>
       </div>
+      <dl className="stats">
+        <IncomeRows grossAgorot={totals.combined.gross_agorot} bonusAgorot={totals.combined.bonus_agorot} withTotal={false} />
+      </dl>
       {totals.workplaces.length > 1 && (
         <ul className="plain-list">
           {totals.workplaces.map((w) => {

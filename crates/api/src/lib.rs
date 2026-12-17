@@ -10,17 +10,22 @@ use std::sync::Arc;
 
 pub mod audit;
 pub mod auth;
+pub mod bonuses;
 pub mod clock;
 pub mod config;
 pub mod db;
+pub mod estimate;
 pub mod holidays;
 pub mod minimum_wage;
+pub mod origin;
 pub mod routes;
 pub mod server;
 pub mod shifts;
+pub mod tax_profile;
 pub mod telemetry;
 pub mod time;
 pub mod totals;
+pub mod travel;
 pub mod workplaces;
 
 use auth::limit::Limiter;
@@ -40,6 +45,8 @@ pub struct AppState {
     /// Serialises the Argon2id work of login, recover and change-password.
     pub auth_gate: Arc<tokio::sync::Mutex<()>>,
     pub limiter: Arc<Limiter>,
+    /// `x-origin-secret` values accepted (ADR-0002); empty = no check.
+    pub origin_secrets: origin::OriginSecrets,
 }
 
 impl AppState {
@@ -66,6 +73,14 @@ impl AppState {
             dummy_hash: password::hash(&dummy)?.into(),
             auth_gate: Arc::new(tokio::sync::Mutex::new(())),
             limiter: Arc::new(Limiter::default()),
+            origin_secrets: origin::OriginSecrets::none(),
         })
+    }
+
+    /// The same state, requiring one of `secrets` in `x-origin-secret`.
+    #[must_use]
+    pub fn with_origin_secrets(mut self, secrets: origin::OriginSecrets) -> Self {
+        self.origin_secrets = secrets;
+        self
     }
 }

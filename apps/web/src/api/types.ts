@@ -1,6 +1,7 @@
 /**
- * API types for Release 1, written by hand from docs/api-contract.md.
- * Temporary: replace with types generated from api/openapi.json once the backend publishes it.
+ * API types for Release 1 and the Release 2 estimate inputs, written by hand from docs/api-contract.md.
+ * api/openapi.json now exists; these are checked against it by hand until a generator is approved
+ * (a codegen dev dependency needs an ADR/DEPS entry, rule 6).
  * Money in integer agorot, durations in integer minutes, instants as ISO-8601 UTC strings.
  */
 
@@ -28,6 +29,10 @@ export interface Workplace {
   readonly travel_monthly_agorot: number;
   readonly ni_enabled: boolean;
   readonly health_enabled: boolean;
+  /** Shift-work tax credit (D12); off by default. */
+  readonly shift_work_credit_enabled: boolean;
+  /** Credit points are claimed here (form 101); at most one workplace, the server clears the others. */
+  readonly main_employer: boolean;
   readonly archived: boolean;
   readonly current_rate_agorot: number | null;
   /** Computed by the server from the parameter file; never derived in the browser. */
@@ -53,16 +58,52 @@ export interface PayRule {
   readonly percent_bp: number;
 }
 
-type ContractTermKeys = 'daily_standard_before_rest_minutes' | 'rest_window' | 'weekly_counts_all_hours' | 'night_day_standard_minutes' | 'pay_rules';
+type OptionalInputKeys =
+  | 'daily_standard_before_rest_minutes'
+  | 'rest_window'
+  | 'weekly_counts_all_hours'
+  | 'night_day_standard_minutes'
+  | 'pay_rules'
+  | 'travel_monthly_agorot'
+  | 'shift_work_credit_enabled'
+  | 'main_employer';
 
-/** POST/PUT body: contract terms are optional (absent on PUT = keep; pay_rules present = replace all). */
-export type WorkplaceInput = Omit<Workplace, 'id' | 'archived' | 'current_rate_agorot' | 'below_minimum_wage' | ContractTermKeys> &
-  Partial<Pick<Workplace, ContractTermKeys>>;
+/** POST/PUT body: these fields are optional (absent on PUT = keep; pay_rules present = replace all). */
+export type WorkplaceInput = Omit<Workplace, 'id' | 'archived' | 'current_rate_agorot' | 'below_minimum_wage' | OptionalInputKeys> &
+  Partial<Pick<Workplace, OptionalInputKeys>>;
 
 export interface Rate {
   readonly effective_from: string;
   readonly hourly_rate_agorot: number;
+  /** In responses (openapi `Rate`): against the minimum in force on effective_from; not sent in bodies. */
+  readonly below_minimum_wage?: boolean;
 }
+
+/** One row of the travel history; 0 stops travel from that date. */
+export interface TravelEntry {
+  readonly effective_from: string;
+  readonly monthly_amount_agorot: number;
+}
+
+/** Credit points per tax year in hundredths (225 = 2.25); null = not entered. */
+export interface TaxProfile {
+  readonly tax_year: number;
+  readonly credit_points_hundredths: number | null;
+}
+
+export type BonusId = number;
+
+/** A bonus belongs to the income of `month` (D4); `paid_on` lies inside that month. */
+export interface Bonus {
+  readonly id: BonusId;
+  readonly workplace_id: WorkplaceId;
+  readonly month: string;
+  readonly paid_on: string | null;
+  readonly amount_agorot: number;
+  readonly note: string | null;
+}
+
+export type BonusInput = Omit<Bonus, 'id'>;
 
 export type ShiftSource = 'clock' | 'manual';
 
@@ -108,7 +149,10 @@ export interface WorkplaceTotals {
   readonly worked_minutes: number;
   readonly regular_minutes: number;
   readonly overtime_minutes: readonly OvertimeBucket[];
+  /** Wages only. */
   readonly gross_agorot: number;
+  /** Bonuses of the months wholly inside the period; absent in older fixtures (= 0). */
+  readonly bonus_agorot?: number;
   readonly weeks: readonly WeekTotals[];
   readonly days?: readonly DayTotals[];
 }
@@ -116,7 +160,12 @@ export interface WorkplaceTotals {
 export interface MonthTotals {
   readonly month: string;
   readonly workplaces: readonly WorkplaceTotals[];
-  readonly combined: { readonly worked_minutes: number; readonly gross_agorot: number; readonly weeks: readonly WeekTotals[] };
+  readonly combined: {
+    readonly worked_minutes: number;
+    readonly gross_agorot: number;
+    readonly bonus_agorot?: number;
+    readonly weeks: readonly WeekTotals[];
+  };
   readonly params_version: string;
   readonly unverified_params: readonly string[];
 }
@@ -133,4 +182,169 @@ export interface Holiday {
 
 export interface Me {
   readonly username: string;
+}
+
+/*
+ * Net-income estimate (T3.2-T3.4), transcribed from api/openapi.json (EstimateMonth, EstimateYear and
+ * their parts). Every amount is integer agorot even without the `_agorot` suffix; credit points are
+ * hundredths. The browser only displays these numbers (ADR-0004).
+ */
+
+export type MissingInput = 'credit_points';
+
+export interface DeductionFlags {
+  readonly national_insurance: boolean;
+  readonly health_tax: boolean;
+}
+
+/** One workplace's inputs for the month, as handed to crates/rules. */
+export interface WorkplaceMonth {
+  readonly workplace_id: WorkplaceId;
+  readonly hours_gross: number;
+  readonly bonuses: number;
+  readonly travel_amount: number;
+  readonly work_days: number;
+  readonly deduct: DeductionFlags;
+}
+
+export interface TravelTaxTreatment {
+  readonly income_tax: boolean;
+  readonly national_insurance: boolean;
+  readonly health_tax: boolean;
+}
+
+export interface TravelEstimate {
+  readonly amount: number;
+  readonly work_days: number;
+  readonly cap: number;
+  readonly over_cap: boolean;
+  readonly tax_treatment: TravelTaxTreatment;
+}
+
+export interface ContributionLine {
+  readonly kind: 'national_insurance' | 'health_tax';
+  readonly insured_income: number;
+  readonly reduced_slice: number;
+  readonly full_slice: number;
+  readonly above_ceiling: number;
+  readonly reduced_rate_bp: number;
+  readonly full_rate_bp: number;
+  readonly applied: boolean;
+  readonly amount: number;
+}
+
+/** Further fields may appear (openapi lists only these as required). */
+export interface IncomeTaxEstimate {
+  readonly period: 'monthly' | 'annual';
+  readonly taxable_income: number;
+  readonly estimated_tax: number;
+  readonly credit_points: number;
+  readonly bracket_tax?: number;
+  readonly surtax?: number;
+  readonly tax_before_credits?: number;
+  readonly credit_value?: number;
+  readonly credit_used?: number;
+  readonly marginal_rate_bp?: number;
+  readonly unverified_params?: readonly string[];
+}
+
+export interface EmployerWithholding {
+  readonly basis: 'main' | 'secondary_max_rate' | 'secondary_coordinated';
+  readonly stacked_above: number;
+  readonly flat_rate_bp: number | null;
+  readonly credit_points: number;
+  readonly tax_before_credits: number;
+  readonly credit_used: number;
+  readonly national_insurance: ContributionLine;
+  readonly health_tax: ContributionLine;
+}
+
+export interface WorkplaceLines {
+  readonly workplace_id: WorkplaceId;
+  readonly hours_gross: number;
+  readonly bonuses: number;
+  readonly travel: TravelEstimate;
+  readonly gross: number;
+  readonly taxable_income: number;
+  readonly national_insurance_base: number;
+  readonly health_tax_base: number;
+  readonly income_tax: number;
+  readonly national_insurance: number;
+  readonly health_tax: number;
+  readonly total_deductions: number;
+  readonly net: number;
+  readonly withholding: EmployerWithholding | null;
+}
+
+export interface CombinedDetail {
+  readonly income_tax: IncomeTaxEstimate;
+  readonly national_insurance: ContributionLine;
+  readonly health_tax: ContributionLine;
+}
+
+/** A month estimate (הערכה) from crates/rules; never tax advice. */
+export interface MonthEstimate {
+  readonly model: 'combined' | 'per_employer';
+  readonly workplaces: readonly WorkplaceLines[];
+  readonly gross: number;
+  readonly taxable_income: number;
+  readonly income_tax: number;
+  readonly national_insurance: number;
+  readonly health_tax: number;
+  readonly total_deductions: number;
+  readonly net: number;
+  readonly combined: CombinedDetail | null;
+  readonly unverified_params: readonly string[];
+}
+
+export interface PerEmployerSetup {
+  readonly main_workplace_id: WorkplaceId;
+  readonly secondary: 'max_rate' | 'coordinated';
+}
+
+/** `GET /api/estimate?month=YYYY-MM`. */
+export interface EstimateMonth {
+  readonly month: string;
+  readonly tax_year: number;
+  readonly credit_points_hundredths: number | null;
+  readonly missing_inputs: readonly MissingInput[];
+  readonly inputs: readonly WorkplaceMonth[];
+  readonly combined_estimate: MonthEstimate | null;
+  readonly per_employer_estimate: MonthEstimate | null;
+  readonly per_employer_setup: PerEmployerSetup | null;
+  readonly params_version: string;
+  readonly unverified_params: readonly string[];
+}
+
+export interface EstimateYearMonth {
+  readonly month: string;
+  readonly gross: number;
+  readonly taxable_income: number;
+  readonly income_tax: number;
+  readonly national_insurance: number;
+  readonly health_tax: number;
+  readonly total_deductions: number;
+  readonly net: number;
+}
+
+export interface AnnualLiabilityEstimate {
+  readonly months: number;
+  readonly liability: IncomeTaxEstimate;
+  /** Sum of the months' income tax. */
+  readonly withheld: number;
+  /** liability − withheld: > 0 balance due, < 0 refund. */
+  readonly difference: number;
+  readonly outcome: 'expected_refund' | 'balance_due' | 'even';
+  readonly unverified_params: readonly string[];
+}
+
+/** `GET /api/estimate/year?year=YYYY`. */
+export interface EstimateYear {
+  readonly year: number;
+  readonly credit_points_hundredths: number | null;
+  readonly missing_inputs: readonly MissingInput[];
+  readonly months: readonly EstimateYearMonth[];
+  readonly annual_estimate: AnnualLiabilityEstimate | null;
+  readonly params_version: string;
+  readonly unverified_params: readonly string[];
 }
