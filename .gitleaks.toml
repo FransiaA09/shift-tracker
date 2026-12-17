@@ -1,0 +1,8 @@
+# gitleaks config: default rules, plus an allowlist for template files that hold only placeholders
+# ("replace-me..."). Real env files (infra/*.env) are git-ignored and never committed.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "env templates with placeholder values"
+paths = ['''(^|/)[^/]+\.env\.example$''']

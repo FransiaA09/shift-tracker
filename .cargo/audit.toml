@@ -1,3 +1,15 @@
-# cargo audit config. Each ignore mirrors deny.toml [advisories].ignore with its reason there.
+# cargo audit config. Each ignore mirrors deny.toml [advisories] with its reason there.
 [advisories]
-ignore = ["RUSTSEC-2026-0194", "RUSTSEC-2026-0195"]
+ignore = [
+    # quick-xml via Typst: unreachable (docs/requests/deps-backend-engineer-t4.3-typst.md)
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+    # Unmaintained crates pulled in by Typst (PDF), no fixed upgrade; accepted with deny.toml
+    # `unmaintained = "workspace"`. Not vulnerabilities. Recheck when Typst is upgraded.
+    "RUSTSEC-2025-0141", # bincode
+    "RUSTSEC-2024-0436", # paste
+    "RUSTSEC-2026-0206", # rustybuzz
+    "RUSTSEC-2026-0192", # ttf-parser
+    "RUSTSEC-2024-0449", # unsafe-libyaml
+    "RUSTSEC-2024-0320", # yaml-rust
+]
