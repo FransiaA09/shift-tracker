@@ -353,6 +353,41 @@ async fn failed_attempts_are_limited_then_released() {
 }
 
 #[tokio::test]
+async fn unknown_username_cannot_lock_the_owner_out() {
+    let app = App::start().await;
+    for _ in 0..20 {
+        let r = app
+            .call(
+                "POST",
+                "/api/auth/login",
+                None,
+                Some(serde_json::json!({ "username": "stranger", "password": "guess" })),
+            )
+            .await;
+        assert_eq!(r.status, 401);
+    }
+    assert_eq!(app.login(PASSWORD).await.status, 204);
+}
+
+#[tokio::test]
+async fn wrong_current_password_counts_toward_the_limit() {
+    let app = App::start().await;
+    let cookie = app.session().await;
+    for _ in 0..6 {
+        let r = app
+            .call(
+                "POST",
+                "/api/auth/change-password",
+                Some(&cookie),
+                Some(serde_json::json!({ "current_password": "nope", "new_password": "another long password 123" })),
+            )
+            .await;
+        assert_ne!(r.status, 204);
+    }
+    assert_eq!(app.login(PASSWORD).await.status, 429);
+}
+
+#[tokio::test]
 async fn console_create_and_reset() {
     let app = App::start().await;
     let s = app.session().await;

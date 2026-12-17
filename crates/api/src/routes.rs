@@ -16,7 +16,7 @@ use crate::{
 };
 
 /// Largest accepted import body (a JSON export of many years stays far below it).
-const IMPORT_MAX_BYTES: usize = 64 * 1024 * 1024;
+const IMPORT_MAX_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, Serialize, PartialEq, Eq)]
 pub struct Health {

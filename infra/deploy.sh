@@ -48,6 +48,16 @@ sys.exit(1 if bad else 0)
 PY
 fi
 
+if [[ $ENV_NAME == production ]]; then
+  # The tunnel exposes the API directly; without an origin secret the API accepts any caller
+  # (T5.3 review). Refuse to deploy unless the env file sets one of >= 32 bytes. Never printed.
+  envf=${SHIFT_ENV_FILE:-./production.env}
+  [[ $envf == /* ]] || envf=$ROOT/infra/${envf#./}
+  secret_len=$(sed -n 's/^SHIFT_API_ORIGIN_SECRET=//p' "$envf" 2>/dev/null | tail -n 1 | tr -d '\r' | wc -c)
+  (( secret_len > 32 )) || die "SHIFT_API_ORIGIN_SECRET missing or shorter than 32 bytes in $envf (runbook 'Origin secret')"
+  unset envf secret_len
+fi
+
 REF=${SHIFT_DEPLOY_REF:-HEAD}
 SHA=$(git -C "$ROOT" rev-parse --verify "$REF^{commit}")
 TAG=${SHIFT_DEPLOY_TAG:-$(git -C "$ROOT" rev-parse --short "$SHA")}

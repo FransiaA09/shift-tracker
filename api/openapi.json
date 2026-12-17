@@ -2616,7 +2616,7 @@
         "tags": [
           "export"
         ],
-        "summary": "Import a JSON export into an empty database (one transaction; body up to 64 MiB).",
+        "summary": "Import a JSON export into an empty database (one transaction; body up to 16 MiB).",
         "requestBody": {
           "required": true,
           "content": {

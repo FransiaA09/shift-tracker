@@ -309,8 +309,13 @@ pub async fn login(
         .map_or_else(|| state.dummy_hash.to_string(), |u| u.password_hash.clone());
     let matched = password::verify_blocking(phc, body.password).await;
     let now = state.clock.now();
+    // Only failures against the real username count toward the lock, so a stranger who does not
+    // know it cannot lock the owner out (security review M1). Same answer either way.
+    let known = user.is_some();
     let Some(user) = user.filter(|_| matched) else {
-        record_failure(&state, now, "login_failure").await?;
+        if known {
+            record_failure(&state, now, "login_failure").await?;
+        }
         return Err(ApiError::InvalidCredentials);
     };
     state.limiter.success();
@@ -406,10 +411,12 @@ pub async fn change_password(
     )?;
     password::check_new_password(&body.new_password).map_err(ApiError::InvalidInput)?;
     let _one_at_a_time = state.auth_gate.lock().await;
+    check_limit(&state)?;
     let user = account::find_by_id(&state.pool, current.user_id)
         .await?
         .ok_or(ApiError::Unauthenticated { clear_cookie: true })?;
     if !password::verify_blocking(user.password_hash.clone(), body.current_password).await {
+        record_failure(&state, state.clock.now(), "change_password_failure").await?;
         return Err(ApiError::WrongPassword);
     }
     let new_hash = password::hash_blocking(body.new_password).await?;
@@ -465,8 +472,11 @@ pub async fn recover(
         .unwrap_or_else(|| state.dummy_hash.to_string());
     let matched = password::verify_blocking(phc, canonical).await;
     let now = state.clock.now();
+    let known = user.is_some();
     let (Some(user), Some(old_phrase_hash), true) = (user, stored, matched) else {
-        record_failure(&state, now, "recover_failure").await?;
+        if known {
+            record_failure(&state, now, "recover_failure").await?;
+        }
         return Err(ApiError::InvalidCredentials);
     };
     state.limiter.success();

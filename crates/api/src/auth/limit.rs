@@ -1,7 +1,8 @@
 //! In-memory limit on failed sign-in and recovery attempts (light scope, D14).
 //!
 //! One counter for the whole process (there is one user, and behind the proxy every request
-//! comes from the same address anyway). The first few failures are free; after that each failure
+//! comes from the same address anyway). Only failures against the real username count, so the
+//! lock cannot be triggered by someone who does not know it. The first few failures are free; after that each failure
 //! locks both endpoints for a growing time, capped. A success resets the counter. A restart
 //! resets it too, which is acceptable for a private app.
 
