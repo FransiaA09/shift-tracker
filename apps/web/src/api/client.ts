@@ -4,6 +4,9 @@ import type {
   EstimateMonth,
   EstimateYear,
   BonusInput,
+  DayMark,
+  DayMarkId,
+  DayMarkInput,
   Holiday,
   Me,
   MonthTotals,
@@ -146,6 +149,11 @@ export function createApi(fetchImpl: FetchLike) {
     createBonus: (input: BonusInput) => json<Bonus>('POST', '/api/bonuses', input),
     updateBonus: (id: BonusId, input: BonusInput) => json<Bonus>('PUT', `/api/bonuses/${id}`, input),
     deleteBonus: (id: BonusId) => empty('DELETE', `/api/bonuses/${id}`),
+
+    listDayMarks: (from: string, to: string) => json<DayMark[]>('GET', `/api/day-marks?from=${enc(from)}&to=${enc(to)}`),
+    createDayMark: (input: DayMarkInput) => json<DayMark>('POST', '/api/day-marks', input),
+    updateDayMark: (id: DayMarkId, input: DayMarkInput) => json<DayMark>('PUT', `/api/day-marks/${id}`, input),
+    deleteDayMark: (id: DayMarkId) => empty('DELETE', `/api/day-marks/${id}`),
 
     putShift: (shift: ShiftInput) => json<Shift>('PUT', `/api/shifts/${enc(shift.id)}`, shift),
     deleteShift: (id: string) => empty('DELETE', `/api/shifts/${enc(id)}`),

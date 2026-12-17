@@ -71,7 +71,7 @@ Paths with no owner yet (`Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `den
 
 | ID | Task | Agent | Needs | Done when | Status |
 | --- | --- | --- | --- | --- | --- |
-| T4.1 | Vacation and sick day marks on the calendar (D18: no balances or accrual) | backend-engineer, frontend-engineer | T2.5 | A day can be marked vacation or sick, edited and removed; the mark shows on the calendar; pay is unchanged | in-progress — API done (`/api/day-marks`, migration 0009); calendar UI not started |
+| T4.1 | Vacation and sick day marks on the calendar (D18: no balances or accrual) | backend-engineer, frontend-engineer | T2.5 | A day can be marked vacation or sick, edited and removed; the mark shows on the calendar; pay is unchanged | done — API `/api/day-marks` (migration 0009); calendar: tap a day → mark vacation/sick (optional workplace, note), edit, delete; label on the day; no pay effect (tested) |
 | T4.2 | Monthly close: immutable snapshot and revisions | backend-engineer | T3.5 | A closed month is unchanged after a rate change; a revision keeps the old row | dropped (D19) |
 | T4.3 | Hebrew PDF generated from the snapshot | backend-engineer | T2.8, T4.2 | Checked by text extraction and page images; owner approves the layout | review — `GET /api/months/{YYYY-MM}/pdf` (Typst, live data, estimate labelled); sample checked visually and by hand (net ₪1,668.70); owner approval = G4 |
 | T4.4 | Dashboard home: income before and after tax, hours per workplace, week and month | frontend-engineer | T4.2 | Numbers equal the snapshot; workplace colours pass contrast | done — "בית" tab `#/home`: month before/after tax, week and month hours per workplace, SVG year chart with table; axe clean; 49 targeted tests |

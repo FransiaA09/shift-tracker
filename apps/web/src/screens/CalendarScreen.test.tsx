@@ -111,6 +111,48 @@ describe('month calendar', () => {
     });
   });
 
+  it('marks a day as vacation, edits it to sick and removes it, without touching shifts', async () => {
+    const server = setup();
+    await renderApp(server);
+    await screen.findByText(HOLIDAY);
+    fireEvent.click(dayButton('2026-12-10'));
+    fireEvent.click(screen.getByRole('button', { name: t('day_marks.add_vacation') }));
+    fireEvent.change(screen.getByLabelText(t('day_marks.workplace_optional')), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText(t('day_marks.note')), { target: { value: ' trip ' } });
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    await waitFor(() => {
+      expect(server.state.dayMarks).toEqual([{ id: expect.any(Number) as number, date: '2026-12-10', kind: 'vacation', workplace_id: 2, note: 'trip' }]);
+    });
+    await waitFor(() => {
+      expect(within(dayButton('2026-12-10')).getByText(t('day_marks.kind_vacation'))).toBeTruthy();
+    });
+    expect(dayButton('2026-12-10').getAttribute('aria-label')).toContain(t('day_marks.kind_vacation'));
+
+    fireEvent.click(screen.getByRole('button', { name: t('day_marks.edit_label', { kind: t('day_marks.kind_vacation') }) }));
+    fireEvent.change(screen.getByLabelText(t('day_marks.kind')), { target: { value: 'sick' } });
+    fireEvent.click(screen.getByRole('button', { name: t('common.save') }));
+    await waitFor(() => {
+      expect(server.state.dayMarks[0]?.kind).toBe('sick');
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: t('day_marks.delete_label', { kind: t('day_marks.kind_sick') }) }));
+    fireEvent.click(screen.getByRole('button', { name: t('day_marks.confirm_delete') }));
+    await waitFor(() => {
+      expect(server.state.dayMarks).toEqual([]);
+    });
+    expect(server.state.shifts.has('s1')).toBe(true);
+    expect(server.state.calls.some((c) => c.path.startsWith('/api/shifts/'))).toBe(false);
+  });
+
+  it('shows an existing sick mark on the calendar', async () => {
+    const server = setup();
+    server.state.dayMarks.push({ id: 99, date: '2026-12-03', kind: 'sick', workplace_id: null, note: null });
+    await renderApp(server);
+    await screen.findByText(HOLIDAY);
+    expect(within(dayButton('2026-12-03')).getByText(t('day_marks.kind_sick'))).toBeTruthy();
+    expect(server.state.calls.map((c) => c.path)).toContain('/api/day-marks?from=2026-11-29&to=2027-01-02');
+  });
+
   it('has no axe violations with a day open', async () => {
     const server = setup();
     await renderApp(server);

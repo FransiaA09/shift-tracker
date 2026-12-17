@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import type { Holiday, Shift, Workplace, WorkplaceId } from '../api/types';
+import type { DayMark, Holiday, Shift, Workplace, WorkplaceId } from '../api/types';
 import { Screen } from '../components/Screen';
 import { errorMessage } from '../errors';
 import { useAsync } from '../hooks/useAsync';
@@ -10,12 +10,15 @@ import { weekHash } from '../routes';
 import { overlayPending } from '../offline/outbox';
 import { useOutbox, useServices } from '../services';
 import { useWorkplaces } from './ClockScreen';
+import { DayMarksSection, markKindLabel } from './DayMarksSection';
 import { ShiftForm } from './ShiftForm';
 import { MonthNav } from './TotalsScreen';
 
 interface MonthData {
   readonly shifts: Shift[];
   readonly holidays: Holiday[];
+  /** Vacation and sick marks (T4.1); empty when they could not be loaded. */
+  readonly marks: DayMark[];
   /** Holidays could not be loaded (the calendar still works without them). */
   readonly holidaysFailed: boolean;
 }
@@ -38,14 +41,15 @@ export function CalendarScreen() {
     const first = days[0] ?? `${month}-01`;
     const last = days[days.length - 1] ?? `${month}-28`;
     const years = [...new Set([first.slice(0, 4), last.slice(0, 4)])].map(Number);
-    const [shifts, holidays] = await Promise.all([
+    const [shifts, marks, holidays] = await Promise.all([
       api.listShifts(first, last),
+      api.listDayMarks(first, last).catch(() => [] as DayMark[]),
       Promise.all(years.map((y) => api.holidays(y))).then(
         (lists) => ({ list: lists.flat(), failed: false }),
         () => ({ list: [] as Holiday[], failed: true }),
       ),
     ]);
-    return { shifts, holidays: holidays.list, holidaysFailed: holidays.failed };
+    return { shifts, marks, holidays: holidays.list, holidaysFailed: holidays.failed };
   }, [api, month]);
   const data = useAsync(loader, month);
 
@@ -53,9 +57,11 @@ export function CalendarScreen() {
   const serverShifts = data.status === 'ok' ? data.data.shifts : [];
   const shifts = overlayPending(serverShifts, outbox.pendingOps());
   const holidays = data.status === 'ok' ? data.data.holidays : [];
+  const marks = data.status === 'ok' ? data.data.marks : [];
 
   const shiftsOn = (date: string): Shift[] => shifts.filter((s) => jerusalemDate(new Date(s.start_utc)) === date);
   const holidayOn = (date: string): Holiday | undefined => holidays.find((h) => h.date === date);
+  const marksOn = (date: string): DayMark[] => marks.filter((m) => m.date === date);
   const names = weekdayNames();
 
   return (
@@ -85,11 +91,13 @@ export function CalendarScreen() {
           {grid.flatMap((date) => {
             const dayShifts = shiftsOn(date);
             const holiday = holidayOn(date);
+            const dayMarks = marksOn(date);
             const outside = monthOf(date) !== month;
             const label = [
               formatLongDate(date),
               hebrewDate(date),
               holiday?.name_he,
+              ...dayMarks.map((m) => markKindLabel(m.kind)),
               dayShifts.length > 0 ? t('calendar.shift_count', { count: dayShifts.length }) : undefined,
             ]
               .filter((part) => part !== undefined)
@@ -128,6 +136,11 @@ export function CalendarScreen() {
                   </span>
                   <span className="calendar-hebrew">{hebrewDate(date)}</span>
                   {holiday !== undefined && <span className="calendar-holiday">{holiday.name_he}</span>}
+                  {[...new Set(dayMarks.map((m) => m.kind))].map((k) => (
+                    <span key={k} className={`calendar-mark day-mark-${k}`}>
+                      {markKindLabel(k)}
+                    </span>
+                  ))}
                   <span className="calendar-chips">
                     {dayShifts.map((s) => (
                       <span key={s.id} className="chip-bar" style={{ backgroundColor: colourOf(wpList, s.workplace_id) }} />
@@ -145,6 +158,7 @@ export function CalendarScreen() {
           date={selected}
           holiday={holidayOn(selected)}
           shifts={shiftsOn(selected)}
+          marks={marksOn(selected)}
           workplaces={wpList}
           editing={editing}
           setEditing={setEditing}
@@ -166,6 +180,7 @@ function DayPanel({
   date,
   holiday,
   shifts,
+  marks,
   workplaces,
   editing,
   setEditing,
@@ -174,6 +189,7 @@ function DayPanel({
   readonly date: string;
   readonly holiday: Holiday | undefined;
   readonly shifts: readonly Shift[];
+  readonly marks: readonly DayMark[];
   readonly workplaces: readonly Workplace[];
   readonly editing: Editing;
   readonly setEditing: (editing: Editing) => void;
@@ -247,6 +263,7 @@ function DayPanel({
           }}
         />
       )}
+      <DayMarksSection key={date} date={date} marks={marks} workplaces={workplaces} onChanged={onChanged} />
     </section>
   );
 }

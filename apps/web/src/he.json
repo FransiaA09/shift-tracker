@@ -150,6 +150,25 @@
     "open_week": "פתיחת השבוע {range}",
     "open_day_week": "לכל השבוע של היום הזה"
   },
+  "day_marks": {
+    "title": "סימון יום",
+    "hint": "סימון בלוח בלבד. אינו משנה את השכר.",
+    "kind_vacation": "חופשה",
+    "kind_sick": "מחלה",
+    "add_vacation": "סימון חופשה",
+    "add_sick": "סימון מחלה",
+    "edit_title": "עריכת סימון",
+    "kind": "סוג",
+    "workplace_optional": "מקום עבודה (רשות)",
+    "no_workplace": "ללא מקום עבודה",
+    "note": "הערה (רשות)",
+    "edit_label": "עריכת הסימון {kind}",
+    "delete_label": "מחיקת הסימון {kind}",
+    "confirm_delete": "לאשר מחיקה",
+    "saved": "הסימון נשמר.",
+    "deleted": "הסימון נמחק.",
+    "exists": "כבר יש סימון כזה ביום הזה."
+  },
   "week": {
     "hebrew_start": "{hebrew} עד {hebrew_end}",
     "summary_label": "סיכום השבוע",

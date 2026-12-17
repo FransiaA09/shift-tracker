@@ -3,7 +3,7 @@
  * observable behaviour: idempotent PUT, 409 on a second open shift, soft delete, 401 without a session.
  */
 import { createApi, type FetchLike } from '../api/client';
-import type { Bonus, BonusInput, EstimateMonth, EstimateYear, Holiday, MonthTotals, Rate, Shift, TaxProfile, TravelEntry, Workplace, WorkplaceId, WorkplaceInput } from '../api/types';
+import type { Bonus, BonusInput, DayMark, EstimateMonth, EstimateYear, Holiday, MonthTotals, Rate, Shift, TaxProfile, TravelEntry, Workplace, WorkplaceId, WorkplaceInput } from '../api/types';
 import { Outbox } from '../offline/outbox';
 import { memoryStorage, type OutboxStorage } from '../offline/storage';
 import type { Services } from '../services';
@@ -59,6 +59,7 @@ export function createFakeServer(options: FakeServerOptions = {}) {
     travel: new Map<WorkplaceId, TravelEntry[]>(),
     taxProfiles: new Map<number, number | null>(),
     bonuses: [] as Bonus[],
+    dayMarks: [] as DayMark[],
     shifts: new Map<string, Shift>(),
     deleted: new Set<string>(),
     holidays: [] as Holiday[],
@@ -304,6 +305,34 @@ export function createFakeServer(options: FakeServerOptions = {}) {
       }
       const updated = bonusFrom(body, id);
       state.bonuses = state.bonuses.map((b) => (b.id === id ? updated : b));
+      return json(200, updated);
+    }
+
+    if (path === '/api/day-marks') {
+      if (method === 'GET') {
+        const from = query.get('from') ?? '';
+        const to = query.get('to') ?? '9999';
+        return json(200, state.dayMarks.filter((m) => m.date >= from && m.date <= to));
+      }
+      const input = body as Omit<DayMark, 'id'>;
+      const existing = state.dayMarks.find((m) => m.date === input.date && m.kind === input.kind && m.workplace_id === (input.workplace_id ?? null));
+      const mark: DayMark = { id: existing?.id ?? state.nextId++, date: input.date, kind: input.kind, workplace_id: input.workplace_id ?? null, note: input.note ?? null };
+      state.dayMarks = [...state.dayMarks.filter((m) => m.id !== mark.id), mark];
+      return json(existing === undefined ? 201 : 200, mark);
+    }
+    const dm = /^\/api\/day-marks\/(\d+)$/.exec(path);
+    if (dm !== null) {
+      const id = Number(dm[1]);
+      if (!state.dayMarks.some((m) => m.id === id)) {
+        return error(404, 'day_mark_not_found');
+      }
+      if (method === 'DELETE') {
+        state.dayMarks = state.dayMarks.filter((m) => m.id !== id);
+        return empty();
+      }
+      const input = body as Omit<DayMark, 'id'>;
+      const updated: DayMark = { id, date: input.date, kind: input.kind, workplace_id: input.workplace_id ?? null, note: input.note ?? null };
+      state.dayMarks = state.dayMarks.map((m) => (m.id === id ? updated : m));
       return json(200, updated);
     }
 

@@ -105,6 +105,21 @@ export interface Bonus {
 
 export type BonusInput = Omit<Bonus, 'id'>;
 
+export type DayMarkId = number;
+export type DayMarkKind = 'vacation' | 'sick';
+
+/** A calendar mark only (T4.1, D18): no effect on pay, no balance kept. */
+export interface DayMark {
+  readonly id: DayMarkId;
+  readonly date: string;
+  /** Null: not tied to a workplace. */
+  readonly workplace_id: WorkplaceId | null;
+  readonly kind: DayMarkKind;
+  readonly note: string | null;
+}
+
+export type DayMarkInput = Omit<DayMark, 'id'>;
+
 export type ShiftSource = 'clock' | 'manual';
 
 export interface Shift {
