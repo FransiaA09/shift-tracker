@@ -27,9 +27,8 @@ Run from the repo root. Shortcut: `C="docker compose -f infra/compose.staging.ym
 - `SHIFT_API_ORIGIN_SECRET_PREVIOUS` alone (without the current one) is a startup error.
 
 ## Create the first user / emergency reset (after T1.3)
-- `$C exec api shift-api user create` (password asked on the terminal; recovery phrase shown once, keep it off the phone)
-- `$C exec api shift-api admin reset-password`
-(Command names to confirm against T1.3; rebuild the image after T1.3.)
+- `$C exec api shift-api user create <username>` (password asked on the terminal; recovery phrase shown once, keep it off the phone)
+- `$C exec api shift-api user reset-password`
 
 ## Backup (T2.7)
 Nightly at 03:30: a consistent snapshot of the live database (`VACUUM INTO`, no downtime), encrypted
@@ -79,7 +78,7 @@ Checklist (every deploy):
 - [ ] Login works on the phone (through Vercel).
 - [ ] Totals screen loads and shows the expected month.
 
-First production start, once: `docker compose -p shift-production exec api shift-api user create`
+First production start, once: `docker compose -p shift-production exec api shift-api user create <username>`
 (password typed on the terminal; write the recovery phrase on paper). Then the tunnel:
 `cp infra/tailscale.env.example infra/tailscale-production.env` (new one-off key), and
 `IMAGE_TAG=<current tag> docker compose -f infra/compose.production.yml --profile tunnel up -d tunnel`.
