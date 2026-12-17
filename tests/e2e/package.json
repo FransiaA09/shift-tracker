@@ -1,0 +1,18 @@
+{
+  "name": "shift-tracker-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Playwright end-to-end suite (T5.1). Runs against a running stack; see README section in infra/runbook.md.",
+  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:phone": "playwright test --project=phone",
+    "test:desktop": "playwright test --project=desktop"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1"
+  }
+}

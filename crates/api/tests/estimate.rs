@@ -468,3 +468,26 @@ async fn travel_work_days_and_idle_workplaces() {
     let e = app.ok("GET", "/api/estimate?month=2026-11", None).await;
     assert_eq!(e["inputs"][0]["travel_amount"], 0);
 }
+
+#[tokio::test]
+async fn credit_points_can_be_cleared() {
+    let app = App::start().await;
+    app.points(2026, 225).await;
+    let cleared = app
+        .ok(
+            "PUT",
+            "/api/tax-profile/2026",
+            Some(json!({ "credit_points_hundredths": null })),
+        )
+        .await;
+    assert_eq!(cleared["credit_points_hundredths"], Value::Null);
+    let got = app.ok("GET", "/api/tax-profile/2026", None).await;
+    assert_eq!(got["credit_points_hundredths"], Value::Null);
+    // Clearing again is a no-op.
+    app.ok(
+        "PUT",
+        "/api/tax-profile/2026",
+        Some(json!({ "credit_points_hundredths": null })),
+    )
+    .await;
+}

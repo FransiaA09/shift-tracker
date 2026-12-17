@@ -25,7 +25,8 @@ pub struct TaxProfile {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TaxProfileInput {
-    pub credit_points_hundredths: i64,
+    /// Null clears the year's figure (back to "not entered").
+    pub credit_points_hundredths: Option<i64>,
 }
 
 fn parse_year(raw: &str) -> Result<i64, ApiError> {
@@ -78,11 +79,17 @@ pub async fn put(
     ApiJson(body): ApiJson<TaxProfileInput>,
 ) -> Result<Json<TaxProfile>, ApiError> {
     let tax_year = parse_year(&raw_year)?;
-    let points = body.credit_points_hundredths;
+    let now = state.clock.now();
+    let Some(points) = body.credit_points_hundredths else {
+        clear(&state, tax_year, now).await?;
+        return Ok(Json(TaxProfile {
+            tax_year,
+            credit_points_hundredths: None,
+        }));
+    };
     if !(0..=MAX_CREDIT_POINTS_HUNDREDTHS).contains(&points) {
         return Err(ApiError::InvalidInput("invalid_credit_points"));
     }
-    let now = state.clock.now();
     let mut tx = state.pool.begin().await?;
     let before: Option<i64> =
         sqlx::query_scalar("SELECT credit_points_hundredths FROM tax_profile WHERE tax_year = ?1")
@@ -119,4 +126,34 @@ pub async fn put(
         tax_year,
         credit_points_hundredths: Some(points),
     }))
+}
+
+/// Removes the year's credit points (idempotent).
+async fn clear(state: &AppState, tax_year: i64, now: i64) -> Result<(), ApiError> {
+    let mut tx = state.pool.begin().await?;
+    let before: Option<i64> =
+        sqlx::query_scalar("SELECT credit_points_hundredths FROM tax_profile WHERE tax_year = ?1")
+            .bind(tax_year)
+            .fetch_optional(&mut *tx)
+            .await?;
+    if let Some(p) = before {
+        sqlx::query("DELETE FROM tax_profile WHERE tax_year = ?1")
+            .bind(tax_year)
+            .execute(&mut *tx)
+            .await?;
+        audit::record(
+            &mut *tx,
+            audit::Entry {
+                at: now,
+                entity: "tax_profile",
+                entity_id: Some(tax_year.to_string()),
+                action: "delete",
+                before: Some(serde_json::json!({ "credit_points_hundredths": p })),
+                after: None,
+            },
+        )
+        .await?;
+    }
+    tx.commit().await?;
+    Ok(())
 }

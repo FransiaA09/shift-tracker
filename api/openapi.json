@@ -3311,7 +3311,10 @@
         "type": "object",
         "properties": {
           "credit_points_hundredths": {
-            "type": "integer",
+            "type": [
+                "integer",
+                "null"
+              ],
             "format": "int64",
             "minimum": 0,
             "maximum": 10000

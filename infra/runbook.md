@@ -119,3 +119,17 @@ production `ORIGIN_SECRET`.
 3. `vercel.json`: copy `infra/vercel/vercel.staging.json.template` to `apps/web/vercel.json`, replacing `TAILNET_NAME`. It rewrites `/api/*` to the tunnel with the secret header and no caching.
 4. Leave Analytics, Speed Insights and Log Drains off.
 5. Check `https://<project>.vercel.app/api/health` on phone and computer.
+
+## End-to-end suite (T5.1)
+The app has one user per database, so the suite runs against its own stack: the staging images
+(no rebuild) under another compose project, port 8181, own volume `shift-e2e_data`.
+1. Start (after a staging rebuild, the images are current): `IMAGE_TAG=local STAGING_PORT=8181 docker compose -p shift-e2e -f infra/compose.staging.yml up -d --no-build`
+2. Once per fresh volume, create the user `e2e` with a random password kept only in the git-ignored
+   `tests/e2e/.env` (`E2E_USERNAME=e2e`, `E2E_PASSWORD=...`). `shift-api` reads the password from
+   `/dev/tty`, so feed it through a pseudo-terminal:
+   `( sleep 3; printf '%s\n' "$PW"; sleep 2; printf '%s\n' "$PW"; sleep 15 ) | script -qec "docker compose -p shift-e2e -f infra/compose.staging.yml exec api shift-api user create e2e" /dev/null > /dev/null`
+3. Run: `cd tests/e2e && pnpm install --ignore-scripts --frozen-lockfile && pnpm test` (projects `phone`
+   = Pixel 7, `desktop`; he-IL, Asia/Jerusalem). Another stack: `BASE_URL=http://127.0.0.1:8180 E2E_PASSWORD=... pnpm test`.
+   Playwright 1.64.1 uses the cached Chromium 1248 in `~/.cache/ms-playwright` (no download).
+4. Tests create uniquely named workplaces and delete or archive what they create; reruns are safe.
+   Every page is also checked to make no request outside its own origin.

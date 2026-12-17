@@ -14,7 +14,7 @@
     "lint": "eslint . --max-warnings 0 && node scripts/check-logical-css.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.sw.json --noEmit",
     "test": "vitest run",
-    "e2e": "node -e \"console.log('e2e: placeholder. Playwright suites are owned by qa-devops in tests/e2e and are not configured yet.')\"",
+    "e2e": "pnpm --dir ../../tests/e2e test",
     "icons": "node scripts/gen-icons.mjs"
   },
   "dependencies": {

@@ -1,0 +1,6 @@
+# Saved login session and run output: never committed.
+.auth/
+test-results/
+playwright-report/
+node_modules/
+.env

@@ -151,3 +151,9 @@ jobs:
 
       - name: gitleaks (full history, redacted output)
         run: gitleaks git --redact --no-banner --verbose --exit-code 1 .
+
+  # TODO(T5.1): end-to-end job. The suite (tests/e2e, Playwright 1.64.1) needs the running stack:
+  # build both images, start them with a throwaway origin secret, create the `e2e` user through a
+  # pseudo-terminal (infra/runbook.md "End-to-end suite"), then
+  #   cd tests/e2e && pnpm install --frozen-lockfile --ignore-scripts && pnpm exec playwright install chromium && pnpm test
+  # Not wired yet: it doubles CI time and the image builds are memory-heavy; run it locally before a deploy.
